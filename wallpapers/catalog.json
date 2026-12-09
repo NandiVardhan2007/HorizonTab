@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "aurora-sky",
+      "name": "Aurora Sky",
+      "kind": "video",
+      "file": "aurora-sky.mp4",
+      "thumb": "aurora-sky.jpg",
+      "size": 1215186,
+      "credit": "Wikimedia Commons (CC)"
+    },
+    {
+      "id": "ocean-tide",
+      "name": "Ocean Tide",
+      "kind": "video",
+      "file": "ocean-tide.mp4",
+      "thumb": "ocean-tide.jpg",
+      "size": 3774646,
+      "credit": "Wikimedia Commons (CC)"
+    },
+    {
+      "id": "evening-clouds",
+      "name": "Evening Clouds",
+      "kind": "video",
+      "file": "evening-clouds.mp4",
+      "thumb": "evening-clouds.jpg",
+      "size": 896150,
+      "credit": "Wikimedia Commons (CC)"
+    },
+    {
+      "id": "drifting-mist",
+      "name": "Drifting Mist",
+      "kind": "video",
+      "file": "drifting-mist.mp4",
+      "thumb": "drifting-mist.jpg",
+      "size": 1033137,
+      "credit": "Wikimedia Commons (File:Moving clouds timelapse 1152x694x10fps.ogv)"
+    }
+  ]
+}

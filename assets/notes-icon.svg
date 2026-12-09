@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">Notes</title>
+  <!-- A full-square app icon (rounded like the app bar's icons): a notepad with a golden top. -->
+  <defs>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="246"/></clipPath>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".6" stop-color="#fafafa"/>
+      <stop offset="1" stop-color="#e8e8e8"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe600"/>
+      <stop offset=".35" stop-color="#ffd400"/>
+      <stop offset=".8" stop-color="#ffb700"/>
+      <stop offset="1" stop-color="#ffab00"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b37400" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#b37400" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b3b5b8"/>
+      <stop offset="1" stop-color="#97999d"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <!-- paper -->
+    <rect width="1024" height="1024" fill="url(#paper)"/>
+    <!-- golden top band -->
+    <rect width="1024" height="318" fill="url(#gold)"/>
+    <!-- gloss on the band -->
+    <rect width="1024" height="150" fill="url(#shine)"/>
+    <!-- soft shadow the band casts on the paper, and its bright edge -->
+    <rect y="318" width="1024" height="44" fill="url(#shade)"/>
+    <rect y="314" width="1024" height="6" fill="#fff6a6" opacity=".7"/>
+    <!-- writing lines -->
+    <g fill="url(#line)">
+      <rect x="196" y="476" width="632" height="30" rx="15"/>
+      <rect x="196" y="616" width="632" height="30" rx="15"/>
+      <rect x="196" y="756" width="430" height="30" rx="15"/>
+    </g>
+  </g>
+  <!-- a fine edge so it reads on white backgrounds too -->
+  <rect x="2" y="2" width="1020" height="1020" rx="244" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="4"/>
+</svg>
