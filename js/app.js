@@ -107,6 +107,8 @@ function applyGlass() {
 
 function applyTypeStyle() {
   const st = state.settings, root = document.documentElement.style;
+  const clockStyle = st.clockStyle || 'classic';
+  document.body.dataset.clockStyle = st.clockMini ? 'classic' : clockStyle;
   document.body.classList.toggle('no-date', st.showDate === false);
   root.setProperty('--clock-scale', st.clockScale / 100);
   root.setProperty('--clock-weight', st.clockWeight);
@@ -171,6 +173,7 @@ function showIcon(id, src) {
 
 const dateEl = $('#dateText');
 const clockEl = $('#clock');
+const mondTimeEl = $('#mondTime');
 let lastMinute = '';
 function tick() {
   const now = new Date();
@@ -179,11 +182,25 @@ function tick() {
   const m = String(now.getMinutes()).padStart(2, '0');
   if (!state.settings.clock24) h = h % 12 || 12;
   const hh = state.settings.clock24 ? String(h).padStart(2, '0') : String(h);
-  const key = hh + ':' + m;
+  const style = state.settings.clockMini ? 'classic' : (state.settings.clockStyle || 'classic');
+  const key = `${hh}:${m}:${style}`;
   if (key !== lastMinute) {
     lastMinute = key;
-    clockEl.textContent = `${hh}:${m}`;
-    dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    if (style === 'mond') {
+      const day = now.toLocaleDateString(undefined, { weekday: 'long' }).toUpperCase();
+      const dNum = now.getDate();
+      const mon = now.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+      clockEl.textContent = day;
+      dateEl.textContent = `${dNum} ${mon} ${now.getFullYear()}`;
+      if (mondTimeEl) {
+        mondTimeEl.textContent = `-${hh}:${m}-`;
+        mondTimeEl.hidden = false;
+      }
+    } else {
+      clockEl.textContent = `${hh}:${m}`;
+      dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+      if (mondTimeEl) mondTimeEl.hidden = true;
+    }
     document.title = 'New Tab';
     if (typeof fitTopbar === 'function') requestAnimationFrame(fitTopbar);
   }
@@ -254,15 +271,227 @@ function glideDockWidth(fromW) {
 function applyWidgetsShown() {
   const on = state.settings.widgetsShown !== false;
   $('#widgetLayer').classList.toggle('hidden-widgets', !on);
-  const b = $('#widgetsBtn');
-  b.setAttribute('aria-pressed', String(on));
-  b.title = on ? 'Hide widgets' : 'Show widgets';
-  b.setAttribute('aria-label', b.title);
 }
-$('#widgetsBtn').addEventListener('click', () => {
-  state.settings.widgetsShown = state.settings.widgetsShown === false;
-  applyWidgetsShown();
-  save();
+
+/* ---------- linear bookmarks bar ---------- */
+const bookmarksBtn = $('#bookmarksBtn');
+const bookmarksBar = $('#bookmarksBar');
+
+function flattenBookmarks(nodes, out = []) {
+  for (const n of nodes || []) {
+    if (n.url && /^https?:|^file:/i.test(n.url)) out.push({ title: n.title || n.url, url: n.url });
+    if (n.children) flattenBookmarks(n.children, out);
+  }
+  return out;
+}
+
+async function renderBookmarksBar() {
+  if (!bookmarksBar) return;
+  let items = [];
+  if (globalThis.chrome?.bookmarks?.getTree) {
+    try {
+      const tree = await chrome.bookmarks.getTree();
+      items = flattenBookmarks(tree);
+    } catch { /* ignore */ }
+  }
+  bookmarksBar.innerHTML = '';
+  if (!items.length) {
+    const empty = document.createElement('span');
+    empty.className = 'bm-empty';
+    empty.textContent = 'No bookmarks found';
+    bookmarksBar.append(empty);
+    return;
+  }
+  for (const bm of items) {
+    const a = document.createElement('a');
+    a.className = 'bm-item';
+    a.href = bm.url;
+    a.title = bm.title;
+    if (state.settings.appsNewTab) { a.target = '_blank'; a.rel = 'noopener'; }
+    const img = document.createElement('img');
+    img.src = chromeFavicon(bm.url, 32) || '';
+    img.alt = '';
+    img.loading = 'lazy';
+    const label = document.createElement('span');
+    label.textContent = bm.title;
+    a.append(img, label);
+    bookmarksBar.append(a);
+  }
+}
+
+/* ---------- open tabs switcher pill & drawer ---------- */
+const tabsBtn = $('#tabsBtn');
+const tabsCount = $('#tabsCount');
+const tabsDrawer = $('#tabsDrawer');
+const tabsSearch = $('#tabsSearch');
+const tabsList = $('#tabsList');
+let openTabsCache = [];
+
+async function queryOpenTabs() {
+  if (!globalThis.chrome?.tabs?.query) return [];
+  try { return await chrome.tabs.query({}); } catch { return []; }
+}
+
+async function updateTabsCount() {
+  if (!tabsCount) return;
+  const tabs = await queryOpenTabs();
+  openTabsCache = tabs;
+  tabsCount.textContent = String(tabs.length);
+  if (tabsDrawer && !tabsDrawer.hidden) drawTabsList();
+}
+
+function drawTabsList() {
+  if (!tabsList) return;
+  const q = (tabsSearch?.value || '').trim().toLowerCase();
+  const filtered = q
+    ? openTabsCache.filter((t) => (t.title || '').toLowerCase().includes(q) || (t.url || '').toLowerCase().includes(q))
+    : openTabsCache;
+  tabsList.innerHTML = '';
+  if (!filtered.length) {
+    const empty = document.createElement('li');
+    empty.className = 'tabs-empty';
+    empty.textContent = openTabsCache.length ? 'No matching tabs' : 'No open tabs';
+    tabsList.append(empty);
+    return;
+  }
+  for (const t of filtered) {
+    const li = document.createElement('li');
+    li.className = 'tab-row' + (t.active ? ' active' : '');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tab-go';
+    btn.title = t.url || t.title || '';
+    const img = document.createElement('img');
+    img.src = t.favIconUrl || chromeFavicon(t.url || '', 32) || '';
+    img.alt = '';
+    img.loading = 'lazy';
+    const meta = document.createElement('span');
+    meta.className = 'tab-meta';
+    const title = document.createElement('b');
+    title.textContent = t.title || 'Untitled';
+    const host = document.createElement('span');
+    host.textContent = hostOf(t.url || '') || (t.url || '').split('/')[0] || '';
+    meta.append(title, host);
+    btn.append(img, meta);
+    btn.addEventListener('click', async () => {
+      try {
+        await chrome.tabs.update(t.id, { active: true });
+        if (t.windowId != null) await chrome.windows.update(t.windowId, { focused: true });
+      } catch { /* ignore */ }
+      setTabsOpen(false);
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'tab-x';
+    closeBtn.title = 'Close tab';
+    closeBtn.setAttribute('aria-label', `Close ${t.title || 'tab'}`);
+    closeBtn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>';
+    closeBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try { await chrome.tabs.remove(t.id); } catch { /* ignore */ }
+      openTabsCache = openTabsCache.filter((x) => x.id !== t.id);
+      if (tabsCount) tabsCount.textContent = String(openTabsCache.length);
+      drawTabsList();
+    });
+
+    li.append(btn, closeBtn);
+    tabsList.append(li);
+  }
+}
+
+async function setTabsOpen(open) {
+  if (!tabsDrawer || !tabsBtn) return;
+  if (open) setBookmarksOpen(false);
+  tabsDrawer.hidden = !open;
+  tabsBtn.setAttribute('aria-expanded', String(open));
+  tabsBtn.setAttribute('aria-pressed', String(open));
+  if (open) {
+    if (tabsSearch) tabsSearch.value = '';
+    openTabsCache = await queryOpenTabs();
+    if (tabsCount) tabsCount.textContent = String(openTabsCache.length);
+    drawTabsList();
+    setTimeout(() => tabsSearch?.focus(), 20);
+  }
+}
+
+tabsBtn?.addEventListener('click', () => setTabsOpen(tabsDrawer.hidden));
+tabsSearch?.addEventListener('input', drawTabsList);
+document.addEventListener('pointerdown', (e) => {
+  if (tabsDrawer && !tabsDrawer.hidden && !tabsDrawer.contains(e.target) && !tabsBtn?.contains(e.target)) {
+    setTabsOpen(false);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && tabsDrawer && !tabsDrawer.hidden) setTabsOpen(false);
+});
+if (globalThis.chrome?.tabs) {
+  chrome.tabs.onCreated?.addListener(() => updateTabsCount());
+  chrome.tabs.onRemoved?.addListener(() => updateTabsCount());
+  chrome.tabs.onUpdated?.addListener((_id, info) => { if (info.title || info.status === 'complete') updateTabsCount(); });
+}
+updateTabsCount();
+
+function setBookmarksOpen(open) {
+  if (!bookmarksBar || !bookmarksBtn) return;
+  if (open) setTabsOpen(false);
+  bookmarksBar.hidden = !open;
+  bookmarksBtn.setAttribute('aria-expanded', String(open));
+  bookmarksBtn.setAttribute('aria-pressed', String(open));
+  if (open) renderBookmarksBar();
+}
+
+bookmarksBtn?.addEventListener('click', () => setBookmarksOpen(bookmarksBar.hidden));
+document.addEventListener('pointerdown', (e) => {
+  if (bookmarksBar && !bookmarksBar.hidden && !bookmarksBar.contains(e.target) && !bookmarksBtn?.contains(e.target)) {
+    setBookmarksOpen(false);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && bookmarksBar && !bookmarksBar.hidden) setBookmarksOpen(false);
+});
+
+/* ---------- background right-click menu (Settings, Add widget, Show/Hide widgets) ---------- */
+const pageMenu = document.createElement('div');
+pageMenu.className = 'menu';
+pageMenu.id = 'pageMenu';
+pageMenu.setAttribute('role', 'menu');
+pageMenu.hidden = true;
+document.body.append(pageMenu);
+const closePageMenu = () => { pageMenu.hidden = true; };
+
+document.addEventListener('pointerdown', (e) => { if (!pageMenu.contains(e.target)) closePageMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePageMenu(); });
+document.addEventListener('contextmenu', (e) => {
+  if (e.defaultPrevented) return;
+  if (e.target.closest('.widget, .dock, .topbar, .bm-bar, dialog, .menu, input, textarea, select, a, button')) return;
+  e.preventDefault();
+  closeMenu();
+  const widgetsOn = state.settings.widgetsShown !== false;
+  pageMenu.innerHTML = `
+    <button type="button" role="menuitem" data-act="toggle-widgets">${widgetsOn ? 'Hide widgets' : 'Show widgets'}</button>
+    <button type="button" role="menuitem" data-act="add-widget">Create widget…</button>
+    <hr>
+    <button type="button" role="menuitem" data-act="settings">Settings</button>`;
+  pageMenu.hidden = false;
+  const mw = pageMenu.offsetWidth, mh = pageMenu.offsetHeight;
+  pageMenu.style.left = Math.min(e.clientX, innerWidth - mw - 8) + 'px';
+  pageMenu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - mh - 8)) + 'px';
+  pageMenu.querySelector('button')?.focus();
+});
+pageMenu.addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.act;
+  if (!act) return;
+  closePageMenu();
+  if (act === 'toggle-widgets') {
+    state.settings.widgetsShown = state.settings.widgetsShown === false;
+    applyWidgetsShown();
+    save();
+  } else if (act === 'add-widget') {
+    openAddSheet('widgets');
+  } else if (act === 'settings') {
+    openSettings();
+  }
 });
 
 function applyNight() {
@@ -1512,7 +1741,8 @@ const SETTINGS = [
         type: 'custom',
         render: (el) => {
           el.innerHTML = `<div class="live-wall-wrap">
-            <div class="live-wall-head"><span class="s-title">Live Wallpapers</span><span class="live-wall-sub" id="liveWallSub">Hover to preview · click to add</span></div>
+            <div class="live-wall-head"><span class="s-title">Wallpaper Gallery</span><span class="live-wall-sub" id="liveWallSub">Hover to preview · click to add</span></div>
+            <div class="live-wall-tabs" id="liveWallTabs" role="tablist" aria-label="Filter wallpapers"></div>
             <div class="live-wall-grid" id="liveWallGrid"></div>
           </div>`;
         },
@@ -1611,6 +1841,18 @@ const SETTINGS = [
     summary: () => (state.settings.clockMini ? 'Small, in the top bar' : `At ${currentClockTop()}% · ${state.settings.clockScale}% size`) + ` · ${state.settings.clock24 ? '24' : '12'}-hour`,
     items: [
       // Everyday: Position, Size, 24-hour time. Advanced adds Weight, Fade, Colour and the rest.
+      {
+        type: 'segment', label: 'Style', off: () => !!state.settings.clockMini,
+        options: [
+          { value: 'classic', label: 'Classic' },
+          { value: 'mond', label: 'Mond' },
+          { value: 'editorial', label: 'Editorial' },
+          { value: 'minimal', label: 'Minimal' },
+          { value: 'mono', label: 'Mono' },
+        ],
+        get: () => state.settings.clockStyle || 'classic',
+        set: (v) => { state.settings.clockStyle = v; lastMinute = ''; applyTypeStyle(); tick(); save(); },
+      },
       {
         type: 'slider', label: 'Position', hint: 'Saved with this wallpaper, along with the rest of the clock', min: 2, max: 40, step: 0.5, format: pct,
         get: currentClockTop, set: setClockTop, off: () => !!state.settings.clockMini,
@@ -1886,7 +2128,9 @@ async function resetClock() {
   if (!(await uiConfirm({ title: 'Reset the clock?', message: 'Position, size, weight, fade, colour, 24-hour time, date and small clock go back to how they started.', confirmLabel: 'Reset' }))) return;
   const st = state.settings, p = profile();
   const id = wallKey(p);
-  for (const k of ['clockScale', 'clockWeight', 'clockColor', 'clockCustom', 'clockMini', 'clock24']) st[k] = DEFAULT_SETTINGS[k];
+  for (const k of ['clockScale', 'clockWeight', 'clockStyle', 'clockColor', 'clockCustom', 'clockMini', 'clock24']) st[k] = DEFAULT_SETTINGS[k];
+  lastMinute = '';
+  tick();
   delete st.showDate;
   st.clockFade = BUILTINS[id]?.clockFade ?? currentWallRec?.clockFade ?? 0;
   if (p.wallClocks?.[id]) delete p.wallClocks[id].top;
@@ -2432,20 +2676,53 @@ async function loadLiveCatalog() {
 }
 
 const liveDownloading = new Set();
+let liveFilter = 'All';
 async function renderLiveWalls() {
   const grid = $('#liveWallGrid');
+  const tabsEl = $('#liveWallTabs');
   if (!grid) return;
   const cat = await loadLiveCatalog();
   if (!cat) {
-    grid.innerHTML = '<div class="live-wall-msg">Live wallpaper gallery is offline right now.</div>';
+    if (tabsEl) tabsEl.innerHTML = '';
+    grid.innerHTML = '<div class="live-wall-msg">Wallpaper gallery is offline right now.</div>';
     return;
   }
+  const tagSet = new Set();
+  for (const item of cat.items) {
+    for (const t of item.tags || []) tagSet.add(t);
+  }
+  const filters = ['All', 'Live', 'Static', ...tagSet];
+  if (!filters.includes(liveFilter)) liveFilter = 'All';
+  if (tabsEl) {
+    tabsEl.innerHTML = '';
+    for (const f of filters) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lw-tab';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-checked', String(liveFilter === f));
+      b.textContent = f;
+      b.addEventListener('click', () => { liveFilter = f; renderLiveWalls(); });
+      tabsEl.append(b);
+    }
+  }
+  const shown = cat.items.filter((item) => {
+    const isPhoto = item.kind === 'image' || item.kind === 'photo';
+    if (liveFilter === 'All') return true;
+    if (liveFilter === 'Live') return !isPhoto;
+    if (liveFilter === 'Static') return isPhoto;
+    return (item.tags || []).includes(liveFilter);
+  });
   let mine = [];
   try { mine = await listWallpapers(); } catch { /* ignore */ }
   const byId = new Map(mine.map((w) => [w.id, w]));
   const activeId = profile().wallpaper || 'builtin';
   grid.innerHTML = '';
-  for (const item of cat.items) {
+  if (!shown.length) {
+    grid.innerHTML = '<div class="live-wall-msg">No wallpapers in this category yet.</div>';
+    return;
+  }
+  for (const item of shown) {
     const recId = `live_${item.id}`;
     const installed = byId.has(recId);
     const active = activeId === recId;
@@ -2455,14 +2732,10 @@ async function renderLiveWalls() {
     card.className = 'live-wall-card' + (installed ? ' installed' : '');
     card.setAttribute('aria-checked', String(active));
     card.title = installed ? `Use ${item.name}` : `Download and apply ${item.name}`;
+    const isPhoto = item.kind === 'image' || item.kind === 'photo';
     const img = document.createElement('img');
     img.src = `${cat.base}${item.thumb}`;
     img.alt = '';
-    const vid = document.createElement('video');
-    vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'none';
-    const liveBadge = document.createElement('span');
-    liveBadge.className = 'wi-live';
-    liveBadge.textContent = 'LIVE';
     const foot = document.createElement('div');
     foot.className = 'lw-foot';
     const nameEl = document.createElement('span');
@@ -2471,21 +2744,30 @@ async function renderLiveWalls() {
     act.className = 'lw-act';
     act.textContent = busy ? 'Adding…' : active ? 'Active' : installed ? 'Use' : 'Add';
     foot.append(nameEl, act);
-    card.append(img, vid, liveBadge, foot);
+    if (isPhoto) {
+      card.append(img, foot);
+    } else {
+      const vid = document.createElement('video');
+      vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'none';
+      const liveBadge = document.createElement('span');
+      liveBadge.className = 'wi-live';
+      liveBadge.textContent = 'LIVE';
+      card.append(img, vid, liveBadge, foot);
 
-    const startPreview = () => {
-      if (!vid.getAttribute('src')) vid.src = `${cat.base}${item.file}`;
-      card.classList.add('playing');
-      vid.play?.().catch(() => {});
-    };
-    const stopPreview = () => {
-      card.classList.remove('playing');
-      vid.pause?.();
-    };
-    card.addEventListener('pointerenter', startPreview);
-    card.addEventListener('focusin', startPreview);
-    card.addEventListener('pointerleave', stopPreview);
-    card.addEventListener('focusout', stopPreview);
+      const startPreview = () => {
+        if (!vid.getAttribute('src')) vid.src = `${cat.base}${item.file}`;
+        card.classList.add('playing');
+        vid.play?.().catch(() => {});
+      };
+      const stopPreview = () => {
+        card.classList.remove('playing');
+        vid.pause?.();
+      };
+      card.addEventListener('pointerenter', startPreview);
+      card.addEventListener('focusin', startPreview);
+      card.addEventListener('pointerleave', stopPreview);
+      card.addEventListener('focusout', stopPreview);
+    }
 
     card.addEventListener('click', async () => {
       if (liveDownloading.has(item.id)) return;
@@ -2501,7 +2783,9 @@ async function renderLiveWalls() {
         const res = await fetch(`${cat.base}${item.file}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
-        const rec = await videoWallpaper(blob, item.name, item.id);
+        const rec = isPhoto
+          ? await photoWallpaper(blob, item.name, item.id)
+          : await videoWallpaper(blob, item.name, item.id);
         await putWallpaper(rec);
         useWallpaper(rec.id);
       } catch (err) {
@@ -2517,7 +2801,7 @@ async function renderLiveWalls() {
 }
 
 // A plain photo wallpaper: no cut-out, so the clock sits in front of it.
-async function photoWallpaper(f) {
+async function photoWallpaper(f, customName = '', sourceId = '') {
   const bmp = await createImageBitmap(f);
   const fit = async (max, q) => {
     const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -2527,8 +2811,17 @@ async function photoWallpaper(f) {
   };
   const [bg, thumb] = [await fit(3840, 0.9), await fit(360, 0.8)];
   bmp.close?.();
-  const name = (f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'My photo').slice(0, 24);
-  return { id: 'wp_' + Math.random().toString(36).slice(2, 10), name, createdAt: Date.now(), kind: 'photo', bg, fg: null, thumb };
+  const rawName = customName || f.name?.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'My photo';
+  return {
+    id: sourceId ? `live_${sourceId}` : 'wp_' + Math.random().toString(36).slice(2, 10),
+    name: rawName.slice(0, 24),
+    createdAt: Date.now(),
+    kind: 'photo',
+    sourceId: sourceId || undefined,
+    bg,
+    fg: null,
+    thumb,
+  };
 }
 
 let engineBusy = false;

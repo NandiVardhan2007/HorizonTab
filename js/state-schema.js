@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   weatherUnit: 'celsius',  // 'celsius' | 'fahrenheit'
   weatherLoc: null,        // null = not set yet, { auto: true } = my location, else a city { name, lat, lon }
   clockScale: 100,     // % of the default clock size
+  clockStyle: 'classic',   // 'classic' | 'mond' | 'editorial' | 'minimal' | 'mono'
   clockWeight: 400,    // 200–700 (variable font)
   clockColor: 'default', // 'default' (white, or dark on a light wallpaper) | 'white' | 'dark' | 'w0'–'w4' | 'custom'
   clockCustom: '#ffb36b',  // the colour picker's choice
@@ -54,7 +55,7 @@ export const BUILTINS = {
   mist: { name: 'Mist', bg: 'assets/wallpaper-mist.jpg', fg: 'assets/wallpaper-mist-fg.webp', thumb: 'assets/wallpaper-mist-thumb.jpg', clockTop: 10, clockFade: 20 },
 };
 
-export const CLOCK_KEYS = ['clock24', 'clockMini', 'clockScale', 'clockWeight', 'clockColor', 'clockCustom', 'clockFade'];
+export const CLOCK_KEYS = ['clock24', 'clockMini', 'clockScale', 'clockWeight', 'clockStyle', 'clockColor', 'clockCustom', 'clockFade'];
 export const SHARED_KEYS = ['searchEngine', 'searchApps', 'searchNewTab', 'searchRemember', 'searchAnywhere', 'searchHints', 'modesOn', 'splitModes', 'showAdvanced', 'brandfetchId', 'weatherLoc', 'builtinClockTop', 'updateCheck'];
 
 export const MODES = [

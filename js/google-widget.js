@@ -60,39 +60,78 @@ const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107"
 const CALENDAR = '<svg viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(3.75 3.75)"><path fill="#FFFFFF" d="M148.882,43.618l-47.368-5.263l-57.895,5.263L38.355,96.25l5.263,52.632l52.632,6.579l52.632-6.579l5.263-53.947L148.882,43.618z"/><path fill="#1A73E8" d="M65.211,125.276c-3.934-2.658-6.658-6.539-8.145-11.671l9.132-3.763c0.829,3.158,2.276,5.605,4.342,7.342c2.053,1.737,4.553,2.592,7.474,2.592c2.987,0,5.553-0.908,7.697-2.724s3.224-4.132,3.224-6.934c0-2.868-1.132-5.211-3.395-7.026s-5.105-2.724-8.5-2.724h-5.276v-9.039H76.5c2.921,0,5.382-0.789,7.382-2.368c2-1.579,3-3.737,3-6.487c0-2.447-0.895-4.395-2.684-5.855s-4.053-2.197-6.803-2.197c-2.684,0-4.816,0.711-6.395,2.145s-2.724,3.197-3.447,5.276l-9.039-3.763c1.197-3.395,3.395-6.395,6.618-8.987c3.224-2.592,7.342-3.895,12.342-3.895c3.697,0,7.026,0.711,9.974,2.145c2.947,1.434,5.263,3.421,6.934,5.947c1.671,2.539,2.5,5.382,2.5,8.539c0,3.224-0.776,5.947-2.329,8.184c-1.553,2.237-3.461,3.947-5.724,5.145v0.539c2.987,1.25,5.421,3.158,7.342,5.724c1.908,2.566,2.868,5.632,2.868,9.211s-0.908,6.776-2.724,9.579c-1.816,2.803-4.329,5.013-7.513,6.618c-3.197,1.605-6.789,2.421-10.776,2.421C73.408,129.263,69.145,127.934,65.211,125.276z"/><path fill="#1A73E8" d="M121.25,79.961l-9.974,7.25l-5.013-7.605l17.987-12.974h6.895v61.197h-9.895L121.25,79.961z"/><path fill="#EA4335" d="M148.882,196.25l47.368-47.368l-23.684-10.526l-23.684,10.526l-10.526,23.684L148.882,196.25z"/><path fill="#34A853" d="M33.092,172.566l10.526,23.684h105.263v-47.368H43.618L33.092,172.566z"/><path fill="#4285F4" d="M12.039-3.75C3.316-3.75-3.75,3.316-3.75,12.039v136.842l23.684,10.526l23.684-10.526V43.618h105.263l10.526-23.684L148.882-3.75H12.039z"/><path fill="#188038" d="M-3.75,148.882v31.579c0,8.724,7.066,15.789,15.789,15.789h31.579v-47.368H-3.75z"/><path fill="#FBBC04" d="M148.882,43.618v105.263h47.368V43.618l-23.684-10.526L148.882,43.618z"/><path fill="#1967D2" d="M196.25,43.618V12.039c0-8.724-7.066-15.789-15.789-15.789h-31.579v47.368H196.25z"/></g></svg>';
 const X = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>';
 
-// Opened by the account's number, like Gmail's own addresses. Order is the settings control.
+// Opened by the account's number, or ?authuser=<email> for manually added accounts.
 const SERVICES = {
-  gmail: { label: 'Gmail', logo: GMAIL, url: (u) => `https://mail.google.com/mail/u/${u}/#inbox` },
-  drive: { label: 'Drive', logo: DRIVE, url: (u) => `https://drive.google.com/drive/u/${u}/my-drive` },
-  account: { label: 'Google', logo: GOOGLE, url: (u) => `https://myaccount.google.com/u/${u}/` },
-  calendar: { label: 'Calendar', logo: CALENDAR, url: (u) => `https://calendar.google.com/calendar/u/${u}/r` },
+  gmail: { label: 'Gmail', logo: GMAIL, url: (u) => `https://mail.google.com/mail/u/${u}/#inbox`, authUrl: (e) => `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(e)}` },
+  drive: { label: 'Drive', logo: DRIVE, url: (u) => `https://drive.google.com/drive/u/${u}/my-drive`, authUrl: (e) => `https://drive.google.com/drive/u/?authuser=${encodeURIComponent(e)}` },
+  account: { label: 'Google', logo: GOOGLE, url: (u) => `https://myaccount.google.com/u/${u}/`, authUrl: (e) => `https://myaccount.google.com/?authuser=${encodeURIComponent(e)}` },
+  calendar: { label: 'Calendar', logo: CALENDAR, url: (u) => `https://calendar.google.com/calendar/u/${u}/r`, authUrl: (e) => `https://calendar.google.com/calendar/r?authuser=${encodeURIComponent(e)}` },
 };
 
 export const googleWidgets = {
   gaccounts: {
     name: 'Gmail accounts',
-    description: 'Every Gmail account signed in on this browser. Click one to open its inbox.',
+    description: 'Every Gmail account signed in on this browser, plus any emails you add. Click one to open its inbox.',
     icon: GMAIL,
     theme: {}, // its own look ("Default"): white, like Gmail
     hideName: true, // it has its own heading with the Gmail logo
     size: '2x2',
     sizes: ['2x2', '2x4', '4x2', '4x4'],
-    create: () => ({ open: 'gmail', hidden: [], showDomain: true }),
+    create: () => ({ open: 'gmail', hidden: [], manual: [], showDomain: true }),
     mount(body, w, api) {
       const d = w.data;
       body.innerHTML = `
         <div class="gm">
-          <div class="gm-head"><span class="gm-logo">${GMAIL}</span><span class="gm-title">Gmail</span></div>
+          <div class="gm-head">
+            <span class="gm-logo">${GMAIL}</span>
+            <span class="gm-title">Gmail</span>
+            <button type="button" class="gm-add" title="Add email" aria-label="Add email" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <form class="gm-add-row" hidden autocomplete="off">
+            <input type="email" placeholder="name@gmail.com" aria-label="Email address" required>
+            <button type="submit">Add</button>
+          </form>
           <ul class="gm-list" aria-label="Gmail accounts"></ul>
           <div class="gm-empty" hidden><p></p><a class="gm-open" target="_blank" rel="noopener" href="https://mail.google.com/mail/u/0/#inbox">Open Gmail</a></div>
         </div>`;
       const list = body.querySelector('.gm-list'), empty = body.querySelector('.gm-empty');
+      const addBtn = body.querySelector('.gm-add'), addForm = body.querySelector('.gm-add-row'), addInput = addForm.querySelector('input');
       let all = [];
+
+      addBtn.addEventListener('click', () => {
+        const opening = addForm.hidden;
+        addForm.hidden = !opening;
+        addBtn.setAttribute('aria-expanded', String(opening));
+        if (opening) setTimeout(() => addInput.focus(), 20);
+      });
+
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = addInput.value.trim();
+        if (!EMAIL.test(email)) { addInput.focus(); return; }
+        const low = email.toLowerCase();
+        d.manual = d.manual || [];
+        if (!d.manual.some((m) => m.toLowerCase() === low)) d.manual.push(email);
+        d.hidden = (d.hidden || []).filter((h) => h.toLowerCase() !== low);
+        addInput.value = '';
+        addForm.hidden = true;
+        addBtn.setAttribute('aria-expanded', 'false');
+        api.save();
+        draw();
+      });
 
       function draw(accounts = all) {
         all = accounts;
         const hidden = new Set((d.hidden || []).map((e) => e.toLowerCase()));
-        const shown = all.filter((a) => !hidden.has(a.email.toLowerCase()));
+        const detected = all.filter((a) => !hidden.has(a.email.toLowerCase())).map((a) => ({ ...a, manual: false }));
+        const seen = new Set(detected.map((a) => a.email.toLowerCase()));
+        const manual = (d.manual || [])
+          .filter((email) => !seen.has(email.toLowerCase()) && !hidden.has(email.toLowerCase()))
+          .map((email) => ({ email, manual: true }));
+        const shown = [...detected, ...manual];
+
         const svc = SERVICES[d.open] || SERVICES.gmail;
         body.querySelector('.gm-logo').innerHTML = svc.logo;
         body.querySelector('.gm-title').textContent = svc.label;
@@ -104,21 +143,21 @@ export const googleWidgets = {
         empty.hidden = shown.length > 0;
         list.hidden = !shown.length;
         empty.querySelector('p').textContent = all.length
-          ? 'All your accounts are hidden. Show them again from Settings.'
-          : 'Sign in to Gmail in this browser and your accounts show up here.';
+          ? 'All your accounts are hidden. Show them again from Settings, or press + to add an email.'
+          : 'Sign in to Gmail in this browser, or press + above to add emails.';
         list.replaceChildren(...shown.map((acc) => {
           const li = document.createElement('li');
           li.className = 'gm-item';
           const a = document.createElement('a');
           a.className = 'gm-row';
-          a.href = svc.url(acc.index);
+          a.href = acc.manual ? svc.authUrl(acc.email) : svc.url(acc.index);
           a.title = `Open ${svc.label} for ${acc.email}`;
           if (d.newTab) { a.target = '_blank'; a.rel = 'noopener'; }
           const [user, domain] = acc.email.split('@');
           a.innerHTML = '<span class="gm-mail"><b></b><span></span></span>';
           a.querySelector('b').textContent = user;
-          a.querySelector('.gm-mail span').textContent = '@' + domain;
-          // take it off this list (Settings → "Show hidden accounts" brings it back)
+          a.querySelector('.gm-mail span').textContent = domain ? '@' + domain : '';
+          // take it off this list (Settings → "Show hidden accounts" brings detected ones back)
           const x = document.createElement('button');
           x.type = 'button';
           x.className = 'gm-x';
@@ -126,7 +165,11 @@ export const googleWidgets = {
           x.title = 'Remove from this list';
           x.setAttribute('aria-label', `Remove ${acc.email} from this list`);
           x.addEventListener('click', () => {
-            d.hidden = [...new Set([...(d.hidden || []), acc.email])];
+            if (acc.manual) {
+              d.manual = (d.manual || []).filter((m) => m.toLowerCase() !== acc.email.toLowerCase());
+            } else {
+              d.hidden = [...new Set([...(d.hidden || []), acc.email])];
+            }
             api.save();
             if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
               li.animate([{ opacity: 1, height: li.offsetHeight + 'px', marginBottom: '2px' }, { opacity: 0, height: '0px', marginBottom: '0px' }], { duration: 220, easing: 'ease' }).finished.then(() => draw(), () => draw());

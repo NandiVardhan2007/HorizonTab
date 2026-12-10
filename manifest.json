@@ -49,6 +49,8 @@
     "storage",
     "unlimitedStorage",
     "favicon",
+    "bookmarks",
+    "tabs",
     "geolocation",
     "identity"
   ],

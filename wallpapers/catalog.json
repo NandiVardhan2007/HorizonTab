@@ -2,40 +2,88 @@
   "version": 1,
   "items": [
     {
-      "id": "aurora-sky",
-      "name": "Aurora Sky",
+      "id": "solo-leveling-4k",
+      "name": "Solo Leveling 4K",
       "kind": "video",
-      "file": "aurora-sky.mp4",
-      "thumb": "aurora-sky.jpg",
-      "size": 1215186,
-      "credit": "Wikimedia Commons (CC)"
+      "tags": [
+        "Anime"
+      ],
+      "file": "solo-leveling-4k.mp4",
+      "thumb": "solo-leveling-4k.jpg",
+      "size": 51104543,
+      "credit": "Steam Workshop (3159518784)"
     },
     {
-      "id": "ocean-tide",
-      "name": "Ocean Tide",
+      "id": "f1-redbull-rb22",
+      "name": "F1 RedBull RB22",
       "kind": "video",
-      "file": "ocean-tide.mp4",
-      "thumb": "ocean-tide.jpg",
-      "size": 3774646,
-      "credit": "Wikimedia Commons (CC)"
+      "tags": [
+        "Cars / F1"
+      ],
+      "file": "f1-redbull-rb22.mp4",
+      "thumb": "f1-redbull-rb22.jpg",
+      "size": 65660014,
+      "credit": "Steam Workshop (3653979949)"
     },
     {
-      "id": "evening-clouds",
-      "name": "Evening Clouds",
-      "kind": "video",
-      "file": "evening-clouds.mp4",
-      "thumb": "evening-clouds.jpg",
-      "size": 896150,
-      "credit": "Wikimedia Commons (CC)"
+      "id": "white-gtr-r34",
+      "name": "White GTR (R34)",
+      "kind": "image",
+      "tags": [
+        "Cars / F1"
+      ],
+      "file": "white-gtr-r34.png",
+      "thumb": "white-gtr-r34.png",
+      "size": 4227945,
+      "credit": "Steam Workshop (2681336483)"
     },
     {
-      "id": "drifting-mist",
-      "name": "Drifting Mist",
+      "id": "toji-fushiguro",
+      "name": "Toji Fushiguro",
+      "kind": "image",
+      "tags": [
+        "Anime"
+      ],
+      "file": "toji-fushiguro.jpg",
+      "thumb": "toji-fushiguro.jpg",
+      "size": 470263,
+      "credit": "Steam Workshop (3330740983)"
+    },
+    {
+      "id": "porsche-gt3-rs",
+      "name": "Porsche GT3 RS",
+      "kind": "image",
+      "tags": [
+        "Cars / F1"
+      ],
+      "file": "porsche-gt3-rs.jpg",
+      "thumb": "porsche-gt3-rs.jpg",
+      "size": 1247072,
+      "credit": "Steam Workshop (3430804443)"
+    },
+    {
+      "id": "spider-man-4k",
+      "name": "Spider-Man 4K",
+      "kind": "image",
+      "tags": [
+        "Minimal"
+      ],
+      "file": "spider-man-4k.png",
+      "thumb": "spider-man-4k.png",
+      "size": 14281102,
+      "credit": "Steam Workshop (3660373677)"
+    },
+    {
+      "id": "virat-kohli-82",
+      "name": "Virat Kohli 82*",
       "kind": "video",
-      "file": "drifting-mist.mp4",
-      "thumb": "drifting-mist.jpg",
-      "size": 1033137,
-      "credit": "Wikimedia Commons (File:Moving clouds timelapse 1152x694x10fps.ogv)"
+      "tags": [
+        "Sports"
+      ],
+      "file": "virat-kohli-82.mp4",
+      "thumb": "virat-kohli-82.jpg",
+      "size": 86903378,
+      "credit": "Steam Workshop (3567826730)"
     }
   ]
 }

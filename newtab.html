@@ -23,6 +23,7 @@
       </span>
     </div>
     <div class="clock" id="clock"></div>
+    <div class="mond-time" id="mondTime" hidden></div>
   </section>
 
   <img class="wall wall-fg" id="wallFg" alt="" draggable="false">
@@ -32,13 +33,25 @@
   <div class="widget-layer w-hold" id="widgetLayer"></div><!-- held until placed: see showWidgetsFirst in app.js -->
 
   <header class="topbar">
-    <button class="round-btn" id="widgetsBtn" title="Show widgets" aria-label="Show widgets" aria-pressed="true">
-      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></g></svg>
+    <button class="pill-btn" id="tabsBtn" title="Open tabs" aria-label="Open tabs" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" d="M3.5 9.5h17M9.5 5v4.5"/></svg>
+      <span id="tabsCount">0</span>
+      <span>Tabs</span>
+    </button>
+    <button class="round-btn" id="bookmarksBtn" title="Bookmarks" aria-label="Bookmarks" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M6.5 4.5h11a1 1 0 0 1 1 1v14.5l-6.5-4-6.5 4V5.5a1 1 0 0 1 1-1Z"/></svg>
     </button>
     <button class="round-btn" id="nightBtn" title="Night mode" aria-pressed="false">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.2 14.6A8.5 8.5 0 0 1 9.4 3.8a.7.7 0 0 0-.9-.9A9.9 9.9 0 1 0 21.1 15.5a.7.7 0 0 0-.9-.9Z"/></svg>
     </button>
   </header>
+  <nav class="bm-bar" id="bookmarksBar" hidden aria-label="Bookmarks"></nav>
+  <section class="tabs-drawer" id="tabsDrawer" hidden aria-label="Open tabs">
+    <div class="tabs-head">
+      <input class="tabs-search" id="tabsSearch" type="search" placeholder="Search open tabs…" aria-label="Search open tabs" autocomplete="off">
+    </div>
+    <ul class="tabs-list" id="tabsList"></ul>
+  </section>
 
   <footer class="dock-wrap">
    <div class="dock-stack" id="dockStack">

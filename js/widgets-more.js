@@ -1006,7 +1006,7 @@ export const extraWidgets = {
         body.querySelector('button').addEventListener('click', () => api.connect?.());
         return;
       }
-      body.innerHTML = `<div class="gh"><div class="gh-head"><b class="gh-total">–</b><span>contributions in the last year</span></div><div class="gh-grid" aria-hidden="true"></div><div class="gh-foot"><a class="gh-user" target="_blank" rel="noreferrer"></a><span class="gh-streak"><b>–</b> day streak</span></div></div>`;
+      body.innerHTML = `<div class="gh"><div class="gh-head"><span class="gh-mark" aria-hidden="true">${I.gh}</span><b class="gh-total">–</b><span>contributions in the last year</span></div><div class="gh-grid-wrap"><div class="gh-grid" aria-hidden="true"></div></div><div class="gh-foot"><a class="gh-user" target="_blank" rel="noreferrer"></a><span class="gh-legend" aria-hidden="true"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></span><span class="gh-streak"><b>–</b> day streak</span></div></div>`;
       const grid = body.querySelector('.gh-grid'), user = body.querySelector('.gh-user');
       user.textContent = '@' + d.user;
       user.href = `https://github.com/${encodeURIComponent(d.user)}`;
@@ -1129,7 +1129,7 @@ export const extraWidgets = {
         <div class="lcp">
           <div class="lcp-top">
             <div class="lcp-head">
-              <div class="lcp-label">Progress</div>
+              <div class="lcp-label"><span class="lc-mark" aria-hidden="true">${I.lc}</span><span>LeetCode</span></div>
               <div class="lcp-score"><b class="lcp-total">–</b><span class="lcp-of"></span></div>
               <div class="lcp-meta" hidden><a class="lcp-user" target="_blank" rel="noreferrer"></a><span class="lcp-rank" hidden></span></div>
             </div>
