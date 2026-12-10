@@ -239,12 +239,12 @@ body.clock-mini .date::before {
   --count: 8;
   padding: calc(var(--gap) * .95);
   border-radius: calc(var(--tile-radius) + var(--gap));
-  background: var(--glass);
-  border: 1px solid var(--stroke);
-  border-top-color: rgba(255,255,255,.34);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-shadow, 0 24px 64px rgba(0,0,0,.38)), var(--glass-rim);
+  background: rgba(24, 24, 30, .54);
+  border: 1px solid rgba(255,255,255,.14);
+  border-top-color: rgba(255,255,255,.32);
+  backdrop-filter: blur(28px) saturate(1.85);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85);
+  box-shadow: 0 22px 52px -12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.06);
   transition: opacity .6s var(--ease), transform .6s var(--ease), min-width .45s var(--ease);
   overflow: visible;
 }
@@ -340,12 +340,12 @@ body.night .dock:hover, body.night .dock:focus-within { opacity: 1; }
   -webkit-user-drag: element;
 }
 body.mac-dock .bar-row .tile {
-  transform: translateY(calc((var(--dock-s, 1) - 1) * -9px)) scale(var(--dock-s, 1));
+  transform: translateY(calc((var(--dock-s, 1) - 1) * -9px + var(--dock-hop, 0px))) scale(var(--dock-s, 1));
   margin-inline: calc(var(--tile) * (var(--dock-s, 1) - 1) * 0.5);
   transition: box-shadow .28s var(--ease), background .2s ease;
 }
 body.mac-dock .bar-row .tile:focus-visible {
-  transform: translateY(calc((var(--dock-s, 1) - 1) * -9px - 4px)) scale(max(var(--dock-s, 1), 1.08));
+  transform: translateY(calc((var(--dock-s, 1) - 1) * -9px - 4px + var(--dock-hop, 0px))) scale(max(var(--dock-s, 1), 1.08));
 }
 .tile.dock-bounce img, .tile.dock-bounce > svg {
   animation: dockBounce .52s cubic-bezier(.25, 1.35, .45, 1);
@@ -960,27 +960,123 @@ dialog.settings label.adv-mini { display: inline-flex; align-items: center; gap:
 }
 .sp-close:hover { background: rgba(255,255,255,.14); color: #fff; }
 .sp-body {
+  position: relative;
   flex: 1; overflow-y: auto; overscroll-behavior: contain;
   /* Room for the scrollbar is always kept, so the panel's contents don't shift or resize when a
      section opens and the scrollbar appears (with scrollbars that take up space, e.g. a mouse). */
   scrollbar-gutter: stable;
-  padding: 2px 12px 16px;
+  padding: 6px 12px 18px;
   scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent;
+}
+.al-viewport {
+  --al-fade-top: 0px;
+  --al-fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--al-fade-top), #000 calc(100% - var(--al-fade-bottom)), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--al-fade-top), #000 calc(100% - var(--al-fade-bottom)), transparent 100%);
+}
+.al-indicator {
+  position: absolute;
+  top: 0; left: 12px; right: 12px;
+  z-index: 0;
+  height: 0;
+  opacity: 0;
+  border-radius: 16px;
+  background: rgba(255,255,255,.06);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.12);
+  pointer-events: none;
+  transition: opacity .18s ease;
 }
 
 /* ---------- sections ---------- */
 .s-section {
+  position: relative;
+  z-index: 1;
   border-radius: 16px;
-  margin-bottom: 6px;
-  transition: background .25s;
+  margin-bottom: 7px;
+  background: rgba(255,255,255,.035);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), inset 0 1px 0 rgba(255,255,255,.08);
+  transition: background .25s ease, transform .5s cubic-bezier(.34, 1.35, .64, 1), opacity .3s ease;
 }
-.s-section.open { background: rgba(255,255,255,.04); }
+dialog.settings:not(.in) .s-section {
+  opacity: 0;
+  transform: translateY(10px) scale(.97);
+}
+dialog.settings.in .s-section {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--al-i, 0) * 32ms);
+}
+.s-section.open {
+  background: rgba(255,255,255,.065);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.11), inset 0 1px 0 rgba(255,255,255,.14), 0 10px 24px -10px rgba(0,0,0,.35);
+}
 .s-head {
   display: flex; align-items: center; gap: 12px; width: 100%;
   padding: 11px 12px; border: 0; border-radius: 16px; cursor: pointer;
   background: none; text-align: left; color: inherit;
 }
-.s-head:hover { background: rgba(255,255,255,.05); }
+.s-head:hover { background: transparent; }
+
+/* SquishSwitch (React Bits spring-stretch toggle) */
+.ss-native {
+  position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0; pointer-events: none;
+}
+.squish-switch {
+  --ss-w: 50px;
+  --ss-h: 28px;
+  --ss-inset: 3px;
+  --ss-thumb: 22px;
+  --ss-r: 14px;
+  --ss-thumb-r: 11px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  margin: 0; padding: 0; border: 0;
+  background: none; cursor: pointer; outline: none;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.squish-switch::after { content: ''; position: absolute; inset: -6px; }
+.squish-switch[data-held] { cursor: grabbing; }
+.squish-switch:focus-visible .squish-switch__track {
+  outline: 2px solid rgba(255,255,255,.75);
+  outline-offset: 2px;
+}
+.squish-switch__track {
+  position: relative;
+  display: block;
+  width: var(--ss-w);
+  height: var(--ss-h);
+  border-radius: var(--ss-r);
+  background: rgba(255,255,255,.16);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 2px rgba(0,0,0,.22);
+  transition: background-color 280ms ease, box-shadow 280ms ease;
+}
+.squish-switch[data-on] .squish-switch__track {
+  background: rgba(255,255,255,.92);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.5);
+}
+.squish-switch__thumb {
+  position: absolute;
+  top: var(--ss-inset);
+  left: 0;
+  width: var(--ss-thumb);
+  height: var(--ss-thumb);
+  border-radius: var(--ss-thumb-r);
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 2px 6px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.8);
+  transition: background-color 280ms ease;
+  will-change: transform;
+}
+.squish-switch[data-on] .squish-switch__thumb {
+  background: #14181c;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25);
+}
+@media (prefers-reduced-motion: reduce) {
+  .squish-switch__track, .squish-switch__thumb, .s-section { transition-duration: 1ms; }
+}
 .s-head:focus-visible, .s-group-head:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: -2px; }
 .s-icon {
   width: 32px; height: 32px; flex: none; border-radius: 10px;

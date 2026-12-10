@@ -14,6 +14,7 @@ import { loadGoogleAccounts } from './google-widget.js';
 import { checkForUpdate, dismissUpdate, currentVersion, REPO } from './updates.js';
 import { pictureColors, clockFillFor } from './palette.js';
 import { coverRect, renderClockSwatches } from './clock-scene.js';
+import { runPixelSwap, cancelPixelSwap } from './pixel-swap.js';
 import {
   SCHEMA_VERSION, DEFAULT_SETTINGS, BUILTINS, CLOCK_KEYS,
   makeNotesApp, activeOf, wallKey, stashClock, loadClock,
@@ -736,11 +737,30 @@ shortcutsWrap.addEventListener('wheel', (e) => wheelScrollX(shortcutsTrack, e), 
 /* ---------- Mac Dock magnification ---------- */
 
 const DOCK_MAX_BOOST = 0.52;
+const DOCK_K = 150 / 0.1; // React Bits Dock spring: stiffness 150, mass 0.1
+const DOCK_C = 12 / 0.1;  // damping 12, mass 0.1
+const DOCK_HOP = 22;      // px bounce height on click
+const DOCK_HOP_TIME = 0.38;
 let dockRest = null;
 let dockTargetX = null;
 let dockScales = new WeakMap();
+let dockVel = new WeakMap();
+let dockHops = new WeakMap();
 let dockRaf = 0, dockLastT = 0;
 let dockHoveredTile = null;
+
+function hopDockTile(tile) {
+  if (!tile || reducedMotion() || state?.settings?.dockMagnify === false) return;
+  if (dockHops.get(tile)?.active) return;
+  const gravity = (8 * DOCK_HOP) / (DOCK_HOP_TIME * DOCK_HOP_TIME);
+  const launch = (gravity * DOCK_HOP_TIME) / 2;
+  dockHops.set(tile, { lift: 0, rise: launch, launch, gravity, active: true });
+  startDockMag();
+}
+barRow.addEventListener('click', (e) => {
+  const tile = e.target.closest('.tile');
+  if (tile) hopDockTile(tile);
+});
 
 function invalidateDockRest() { dockRest = null; }
 const dockMagnifyActive = () => !!(
@@ -793,22 +813,52 @@ function tickDockMag(now) {
   dockLastT = now;
   if (!dockMagnifyActive()) dockTargetX = null;
   const rest = dockTargetX != null ? ensureDockRest() : null;
-  const alpha = 1 - Math.exp(-(dockTargetX != null ? 24 : 16) * dt);
+  const steps = Math.max(1, Math.ceil(dt * 240));
+  const h = dt / steps;
   let anyMoving = false, anyActive = false;
 
   for (const t of dockTiles()) {
-    const cur = dockScales.get(t) ?? 1;
+    let cur = dockScales.get(t) ?? 1;
+    let vel = dockVel.get(t) ?? 0;
     const target = rest ? dockTargetScale(t, rest) : 1;
-    let next = cur + (target - cur) * alpha;
-    if (Math.abs(target - next) < 0.0015) next = target;
-    dockScales.set(t, next);
-    if (next <= 1.0005) {
+    for (let i = 0; i < steps; i++) {
+      vel = (vel + h * DOCK_K * (target - cur)) / (1 + h * DOCK_C + h * h * DOCK_K);
+      cur += vel * h;
+    }
+    if (Math.abs(vel) < 0.004 && Math.abs(target - cur) < 0.0015) {
+      cur = target;
+      vel = 0;
+    } else {
+      anyMoving = true;
+    }
+    dockScales.set(t, cur);
+    dockVel.set(t, vel);
+    if (cur <= 1.0005) {
       t.style.removeProperty('--dock-s');
     } else {
-      t.style.setProperty('--dock-s', next.toFixed(4));
+      t.style.setProperty('--dock-s', cur.toFixed(4));
       anyActive = true;
     }
-    if (Math.abs(next - cur) > 0.0005) anyMoving = true;
+
+    const hop = dockHops.get(t);
+    if (hop?.active) {
+      for (let i = 0; i < steps; i++) {
+        if (!hop.active) break;
+        hop.rise -= hop.gravity * h;
+        hop.lift += hop.rise * h;
+        if (hop.lift <= 0) {
+          hop.lift = 0;
+          hop.rise *= -0.36;
+          if (hop.rise < hop.launch * 0.2) { hop.rise = 0; hop.active = false; }
+        }
+      }
+      if (hop.active && hop.lift > 0.1) {
+        t.style.setProperty('--dock-hop', `-${hop.lift.toFixed(1)}px`);
+        anyMoving = true;
+      } else {
+        t.style.removeProperty('--dock-hop');
+      }
+    }
   }
 
   if (dockHoveredTile && tip.classList.contains('show')) positionTip(dockHoveredTile);
@@ -2185,10 +2235,11 @@ async function importBackup(file) {
 }
 
 let settingsReady = false;
+let syncAdvSwitch = null;
 async function ensureSettingsUI() {
   if (settingsReady) return;
   settingsReady = true;
-  const [{ buildSettings }, upd] = await Promise.all([import('./settings-ui.js'), loadUpdater()]);
+  const [{ buildSettings, enhanceSquishSwitch }, upd] = await Promise.all([import('./settings-ui.js'), loadUpdater()]);
   updateFolder = await upd.folderName().catch(() => '');
   settingsUI = buildSettings($('#settingsBody'), SETTINGS, {
     settings: () => state.settings,
@@ -2196,6 +2247,7 @@ async function ensureSettingsUI() {
     openSections: () => [],
     setOpenSections: () => {},
   });
+  syncAdvSwitch = enhanceSquishSwitch($('#showAdvanced'), { width: 44, height: 24 });
   syncAdvanced();
 }
 const BG_SELECTOR = '#wallBg, #wallVideo, .sky-shade, .time, #wallFg, .night-shade, #widgetLayer, .topbar, .dock-wrap';
@@ -2205,6 +2257,7 @@ function setBackgroundInert(on) {
 let settingsReturnFocus = null;
 function syncAdvanced() {
   $('#showAdvanced').checked = !!state.settings.showAdvanced;
+  syncAdvSwitch?.();
   sdlg.classList.toggle('show-adv', !!state.settings.showAdvanced);
 }
 $('#showAdvanced').addEventListener('change', () => {
@@ -2469,11 +2522,14 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
   if (id === shownWall) { urls.forEach(URL.revokeObjectURL); applyClockTop(); onShow?.(); return; }
   const first = shownWall === null;
   shownWall = id;
-  // A copy of the old picture stays on top while the new one loads underneath, then fades away.
+  cancelPixelSwap();
+  const usePixels = !first && !reducedMotion();
+  // A copy of the old picture stays underneath while the new one swaps in via PixelSwap.
   const ghosts = first ? [] : [wallBg, wallFg].filter((el) => !el.classList.contains('none') && el.classList.contains('ready')).map((el) => {
     const g = el.cloneNode();
     g.removeAttribute('id');
-    el.after(g);
+    g.style.zIndex = el === wallFg ? '0' : '-1';
+    el.before(g);
     return g;
   });
   await Promise.all(ghosts.map((g) => g.decode().catch(() => {})));
@@ -2505,18 +2561,39 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
     onShow?.();
     showClockFirst(); // first load only: the clock appears now, in its place
   }
-  requestAnimationFrame(() => {
+  const incoming = isVideo ? [wallVideo] : [wallBg, !wallFg.classList.contains('none') ? wallFg : null].filter(Boolean);
+  if (usePixels && incoming.length) {
     if (rise) {
       replayClockEntrance();
       save();
       onShow?.();
     }
-    if (isVideo) { wallVideo.classList.add('ready'); }
-    else { wallBg.classList.add('ready'); wallFg.classList.add('ready'); }
-    ghosts.forEach((g) => g.classList.remove('ready'));
-  });
-  await wait(first ? 0 : 1100);
-  ghosts.forEach((g) => g.remove());
+    incoming.forEach((el) => el.classList.add('ready'));
+    await runPixelSwap({
+      elements: incoming,
+      pattern: 'pointer',
+      pixelSize: 56,
+      pixelRadius: 12,
+      duration: 420,
+      pixelDuration: 340,
+      randomness: 0.22,
+      bounce: 0.28,
+    });
+    ghosts.forEach((g) => g.remove());
+  } else {
+    requestAnimationFrame(() => {
+      if (rise) {
+        replayClockEntrance();
+        save();
+        onShow?.();
+      }
+      if (isVideo) { wallVideo.classList.add('ready'); }
+      else { wallBg.classList.add('ready'); wallFg.classList.add('ready'); }
+      ghosts.forEach((g) => g.classList.remove('ready'));
+    });
+    await wait(first ? 0 : 1100);
+    ghosts.forEach((g) => g.remove());
+  }
   wallUrls.forEach(URL.revokeObjectURL);
   wallUrls = urls;
 }

@@ -19,6 +19,166 @@
 
 const CHEVRON = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>';
 
+export function enhanceSquishSwitch(input, { width = 50, height = 28, speed = 55, stretch = 36, hoverScale = 1.035 } = {}) {
+  if (!input || input.dataset.squished) return null;
+  input.dataset.squished = '1';
+  input.classList.add('ss-native');
+
+  const inset = Math.max(3, Math.round(height * 0.11));
+  const thumbSize = height - inset * 2;
+  const min = inset;
+  const max = width - inset - thumbSize;
+  const mid = (min + max) / 2;
+  const trackRadius = height / 2;
+  const thumbRadius = Math.max(2, trackRadius - inset);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'squish-switch';
+  btn.setAttribute('role', 'switch');
+  btn.setAttribute('aria-checked', String(input.checked));
+  if (input.id) btn.setAttribute('aria-labelledby', input.id);
+  btn.style.setProperty('--ss-w', `${width}px`);
+  btn.style.setProperty('--ss-h', `${height}px`);
+  btn.style.setProperty('--ss-inset', `${inset}px`);
+  btn.style.setProperty('--ss-thumb', `${thumbSize}px`);
+  btn.style.setProperty('--ss-r', `${trackRadius}px`);
+  btn.style.setProperty('--ss-thumb-r', `${thumbRadius}px`);
+
+  const track = document.createElement('span');
+  track.className = 'squish-switch__track';
+  const thumb = document.createElement('span');
+  thumb.className = 'squish-switch__thumb';
+  thumb.setAttribute('aria-hidden', 'true');
+  track.append(thumb);
+  btn.append(track);
+  input.after(btn);
+
+  let x = input.checked ? max : min;
+  let vx = 0;
+  let swell = 1;
+  let swellTarget = 1;
+  let swellV = 0;
+  let raf = 0;
+  let lastT = 0;
+  let grip = null;
+  let skipClick = false;
+  const reduce = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const stiffness = 170 - (50 - Math.min(100, Math.max(0, speed))) * 1.1;
+  const damping = 21.5;
+
+  const paint = () => {
+    const gain = reduce() ? 0 : Math.min(100, Math.max(0, stretch)) / 100;
+    const stretchAmt = 1 + Math.min(0.4, Math.abs(vx) / 600) * gain;
+    const sx = stretchAmt * swell;
+    const sy = swell / stretchAmt;
+    thumb.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  };
+
+  const tick = (now) => {
+    raf = 0;
+    const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000));
+    lastT = now;
+    const target = input.checked ? max : min;
+    if (reduce()) {
+      x = target; vx = 0; swell = swellTarget; swellV = 0;
+      paint();
+      return;
+    }
+    const steps = Math.max(1, Math.ceil(dt * 240));
+    const h = dt / steps;
+    let moving = false;
+    for (let i = 0; i < steps; i++) {
+      if (!grip) {
+        const ax = stiffness * (target - x) - damping * vx;
+        vx += ax * h;
+        x += vx * h;
+      }
+      const as = 520 * (swellTarget - swell) - 34 * swellV;
+      swellV += as * h;
+      swell += swellV * h;
+    }
+    if ((!grip && (Math.abs(target - x) > 0.05 || Math.abs(vx) > 0.5)) || Math.abs(swellTarget - swell) > 0.002 || Math.abs(swellV) > 0.01) {
+      moving = true;
+    } else {
+      if (!grip) { x = target; vx = 0; }
+      swell = swellTarget; swellV = 0;
+    }
+    paint();
+    if (moving) raf = requestAnimationFrame(tick);
+    else lastT = 0;
+  };
+
+  const wake = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); } };
+
+  const syncFromInput = () => {
+    const on = !!input.checked;
+    btn.setAttribute('aria-checked', String(on));
+    if (on) btn.setAttribute('data-on', '');
+    else btn.removeAttribute('data-on');
+    wake();
+  };
+
+  const commit = (next) => {
+    if (next === input.checked) return;
+    input.checked = next;
+    syncFromInput();
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  const localX = (clientX) => {
+    const r = track.getBoundingClientRect();
+    const scale = r.width / (track.offsetWidth || r.width) || 1;
+    return (clientX - r.left) / scale;
+  };
+
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || input.disabled) return;
+    grip = { id: e.pointerId, grab: null, moved: false, startX: e.clientX, prevX: x, prevT: performance.now(), onAtPress: input.checked, slop: e.pointerType === 'touch' ? 8 : 4 };
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    btn.setAttribute('data-held', '');
+  });
+  btn.addEventListener('pointermove', (e) => {
+    if (!grip || grip.id !== e.pointerId) return;
+    const lx = localX(e.clientX);
+    if (grip.grab === null) { grip.grab = lx - x; return; }
+    if (!grip.moved && Math.abs(e.clientX - grip.startX) > grip.slop) grip.moved = true;
+    if (!grip.moved) return;
+    const now = performance.now();
+    const dt = Math.max(0.004, (now - grip.prevT) / 1000);
+    const nx = Math.min(max, Math.max(min, lx - grip.grab));
+    vx = (nx - grip.prevX) / dt;
+    grip.prevX = nx; grip.prevT = now;
+    x = nx;
+    paint();
+    commit(nx > mid);
+  });
+  const endGrip = (e, cancelled) => {
+    if (!grip || grip.id !== e.pointerId) return;
+    const g = grip;
+    grip = null;
+    btn.removeAttribute('data-held');
+    try { btn.releasePointerCapture(e.pointerId); } catch {}
+    if (cancelled) commit(g.onAtPress);
+    else if (!g.moved) commit(!input.checked);
+    skipClick = true;
+    setTimeout(() => { skipClick = false; }, 0);
+    wake();
+  };
+  btn.addEventListener('pointerup', (e) => endGrip(e, false));
+  btn.addEventListener('pointercancel', (e) => endGrip(e, true));
+  btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !input.disabled) { swellTarget = hoverScale; wake(); } });
+  btn.addEventListener('pointerleave', () => { swellTarget = 1; wake(); });
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (skipClick) { skipClick = false; return; }
+    if (!input.disabled) commit(!input.checked);
+  });
+
+  syncFromInput();
+  return syncFromInput;
+}
+
 export function buildSettings(container, sections, ctx) {
   const refreshers = [];
   const open = new Set(ctx.openSections?.() || [sections[0]?.id]);
@@ -66,8 +226,9 @@ export function buildSettings(container, sections, ctx) {
       input.className = 'toggle';
       input.addEventListener('change', () => commit(item, b, input.checked));
       lab.append(labelBlock(item), input);
+      const syncSwitch = enhanceSquishSwitch(input);
       el.append(lab);
-      refreshers.push(() => { input.checked = !!b.get(); });
+      refreshers.push(() => { input.checked = !!b.get(); syncSwitch?.(); });
       return el;
     },
 
@@ -200,10 +361,18 @@ export function buildSettings(container, sections, ctx) {
   }
 
   container.innerHTML = '';
+  container.classList.add('al-viewport');
+  const indicator = document.createElement('span');
+  indicator.className = 'al-indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  container.append(indicator);
+
+  let secIdx = 0;
   for (const sec of sections) {
     const s = document.createElement('section');
     s.className = 's-section';
     s.dataset.id = sec.id;
+    s.style.setProperty('--al-i', String(secIdx++));
     if (sec.advanced) s.classList.add('adv');
     const head = document.createElement('button');
     head.type = 'button';
@@ -229,6 +398,66 @@ export function buildSettings(container, sections, ctx) {
     s.append(head, body);
     container.append(s);
   }
+
+  // AnimatedList spring indicator + scroll edge fades
+  const motion = { y: 0, h: 0, vy: 0, vh: 0, ty: 0, th: 0, ready: false, raf: 0, last: 0 };
+  let hoveredEl = null;
+  const writeInd = () => {
+    indicator.style.transform = `translate3d(0, ${motion.y.toFixed(2)}px, 0)`;
+    indicator.style.height = `${motion.h.toFixed(2)}px`;
+  };
+  const stepInd = (now) => {
+    motion.raf = 0;
+    const dt = Math.min(0.05, (now - motion.last) / 1000 || 0);
+    motion.last = now;
+    const omega = 30, zeta = 0.78;
+    const steps = Math.max(1, Math.ceil(dt * 240));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      motion.vy += (omega * omega * (motion.ty - motion.y) - 2 * zeta * omega * motion.vy) * h;
+      motion.vh += (omega * omega * (motion.th - motion.h) - 2 * zeta * omega * motion.vh) * h;
+      motion.y += motion.vy * h;
+      motion.h += motion.vh * h;
+    }
+    const moving = Math.abs(motion.ty - motion.y) > 0.05 || Math.abs(motion.th - motion.h) > 0.05 || Math.abs(motion.vy) + Math.abs(motion.vh) > 0.5;
+    if (!moving) { motion.y = motion.ty; motion.h = motion.th; motion.vy = motion.vh = 0; }
+    writeInd();
+    if (moving) motion.raf = requestAnimationFrame(stepInd);
+  };
+  const placeInd = (target) => {
+    if (!target || !container.contains(target)) {
+      indicator.style.opacity = '0';
+      motion.ready = false;
+      return;
+    }
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    motion.ty = tRect.top - cRect.top + container.scrollTop;
+    motion.th = tRect.height;
+    indicator.style.opacity = '1';
+    if (!motion.ready || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      motion.y = motion.ty; motion.h = motion.th; motion.vy = motion.vh = 0; motion.ready = true;
+      writeInd();
+      return;
+    }
+    if (!motion.raf) { motion.last = performance.now(); motion.raf = requestAnimationFrame(stepInd); }
+  };
+  const updateFades = () => {
+    const span = 28;
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    const top = Math.min(span, Math.max(0, scrollTop));
+    const bot = Math.min(span, Math.max(0, scrollHeight - clientHeight - scrollTop));
+    container.style.setProperty('--al-fade-top', `${top.toFixed(1)}px`);
+    container.style.setProperty('--al-fade-bottom', `${bot.toFixed(1)}px`);
+  };
+  container.addEventListener('pointermove', (e) => {
+    const hit = e.target.closest('.s-head, .s-row:not(.s-off)');
+    if (hit !== hoveredEl) { hoveredEl = hit; placeInd(hit); }
+  });
+  container.addEventListener('pointerleave', () => { hoveredEl = null; placeInd(null); });
+  container.addEventListener('scroll', updateFades, { passive: true });
+  new ResizeObserver(updateFades).observe(container);
+  requestAnimationFrame(updateFades);
 
   function refreshAll() { refreshers.forEach((fn) => fn()); tidyHints(container); }
   refreshAll();
