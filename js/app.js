@@ -376,6 +376,8 @@ async function renderBookmarksBar() {
     a.style.setProperty('--bm-x', `${dx.toFixed(1)}px`);
     a.style.setProperty('--bm-y', `${dy.toFixed(1)}px`);
     a.style.setProperty('--bm-i', String(idx));
+    a.dataset.rad = String(rad);
+    a.dataset.r = String(r);
 
     const img = document.createElement('img');
     img.src = faviconFor(bm.url, 32);
@@ -515,9 +517,11 @@ if (globalThis.chrome?.tabs) {
 }
 updateTabsCount();
 
-function setBookmarksOpen(open) {
+let bmClosing = false;
+async function setBookmarksOpen(open) {
   if (!bookmarksBar || !bookmarksBtn) return;
   if (open) {
+    bmClosing = false;
     setTabsOpen(false);
     bookmarksBar.hidden = false;
     bookmarksBar.classList.remove('closing');
@@ -527,17 +531,81 @@ function setBookmarksOpen(open) {
     renderBookmarksBar();
     return;
   }
-  if (bookmarksBar.hidden) return;
+  if (bookmarksBar.hidden || bmClosing) return;
+  bmClosing = true;
   bookmarksBtn.setAttribute('aria-expanded', 'false');
   bookmarksBtn.setAttribute('aria-pressed', 'false');
   bookmarksBar.classList.add('closing');
-  setTimeout(() => {
-    if (bookmarksBar.classList.contains('closing')) {
-      bookmarksBar.hidden = true;
-      bookmarksBar.classList.remove('closing');
-      bookmarksBtn.classList.remove('bm-hidden');
+
+  if (reducedMotion()) {
+    bookmarksBar.hidden = true;
+    bookmarksBar.classList.remove('closing');
+    bookmarksBtn.classList.remove('bm-hidden');
+    bmClosing = false;
+    return;
+  }
+
+  const items = [...bookmarksBar.querySelectorAll('.bm-item')];
+  const hub = bookmarksBar.querySelector('.bm-hub');
+  const backdrop = bookmarksBar.querySelector('.bm-backdrop');
+  const hubLabel = bookmarksBar.querySelector('.bm-hub-label');
+  const startDx = bookmarksBar.style.getPropertyValue('--bm-start-x') || '35vw';
+  const startDy = bookmarksBar.style.getPropertyValue('--bm-start-y') || '-40vh';
+  const anims = [];
+
+  if (hubLabel) {
+    anims.push(hubLabel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }));
+  }
+
+  // Smooth polar-spiral inward into the center hub
+  items.forEach((el, idx) => {
+    const r0 = parseFloat(el.dataset.r || '120');
+    const th0 = parseFloat(el.dataset.rad || '0');
+    const frames = [];
+    const steps = 8;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const ease = t * t * (3 - 2 * t);
+      const r = r0 * (1 - ease);
+      const th = th0 + 0.85 * ease;
+      const x = Math.cos(th) * r;
+      const y = Math.sin(th) * r;
+      const sc = 1 - 0.78 * ease;
+      const op = t < 0.65 ? 1 : Math.max(0, 1 - (t - 0.65) / 0.35);
+      frames.push({ transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`, opacity: op });
     }
-  }, 540);
+    anims.push(el.animate(frames, {
+      duration: 380,
+      delay: Math.max(0, (items.length - 1 - idx) * 12),
+      easing: 'cubic-bezier(.22, 1, .36, 1)',
+      fill: 'forwards',
+    }));
+  });
+
+  // Hub glides smoothly back to #bookmarksBtn as the icons tuck in
+  const hubDelay = Math.min(180, Math.max(80, items.length * 10));
+  if (hub) {
+    anims.push(hub.animate(
+      [
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: `translate3d(${startDx}, ${startDy}, 0) scale(.72)`, opacity: 0 },
+      ],
+      { duration: 400, delay: hubDelay, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' }
+    ));
+  }
+  if (backdrop) {
+    anims.push(backdrop.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: 360, delay: hubDelay, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' }
+    ));
+  }
+
+  await Promise.all(anims.map((a) => a.finished.catch(() => {})));
+  if (!bmClosing) return;
+  bookmarksBar.hidden = true;
+  bookmarksBar.classList.remove('closing');
+  bookmarksBtn.classList.remove('bm-hidden');
+  bmClosing = false;
 }
 
 bookmarksBtn?.addEventListener('click', () => setBookmarksOpen(bookmarksBar.hidden));

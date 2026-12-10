@@ -1363,7 +1363,8 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   animation: bm-fade .26s ease both;
 }
-.bm-bar.closing .bm-backdrop { animation: bm-fade-out .3s .2s ease forwards; }
+.bm-bar.closing { pointer-events: none; }
+.bm-bar.closing .bm-item, .bm-bar.closing .bm-hub, .bm-bar.closing .bm-backdrop { pointer-events: none; }
 @keyframes bm-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bm-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
@@ -1378,14 +1379,9 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   transition: transform .18s ease, box-shadow .18s ease;
 }
 .bm-hub:hover { transform: scale(1.07); box-shadow: 0 20px 50px rgba(0,0,0,.5), 0 0 0 8px rgba(255,255,255,.12); }
-.bm-bar.closing .bm-hub { animation: bm-hub-out .34s cubic-bezier(.32, 0, .2, 1) .18s forwards; }
 @keyframes bm-hub-in {
   from { opacity: .6; transform: translate3d(var(--bm-start-x, 35vw), var(--bm-start-y, -40vh), 0) scale(.72); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-@keyframes bm-hub-out {
-  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  to { opacity: 0; transform: translate3d(var(--bm-start-x, 35vw), var(--bm-start-y, -40vh), 0) scale(.72); }
 }
 
 .bm-hub-label {
@@ -1416,25 +1412,9 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   transition: transform .2s cubic-bezier(.34, 1.4, .64, 1), background .15s ease, border-color .15s ease;
   animation: bm-orb .46s cubic-bezier(.34, 1.32, .64, 1) calc(110ms + var(--bm-i, 0) * 24ms) both;
 }
-.bm-bar.closing .bm-item {
-  pointer-events: none;
-  animation: bm-orb-out .28s cubic-bezier(.4, 0, .7, 1) calc((var(--bm-n, 10) - 1 - var(--bm-i, 0)) * 10ms) forwards;
-}
 @keyframes bm-orb {
   from { opacity: 0; transform: translate3d(0, 0, 0) scale(.25); }
   to { opacity: 1; transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1); }
-}
-@keyframes bm-orb-out {
-  0% { opacity: 1; transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1); }
-  45% {
-    opacity: .9;
-    transform: translate3d(
-      calc(var(--bm-x, 0px) * 0.45 - var(--bm-y, 0px) * 0.42),
-      calc(var(--bm-y, 0px) * 0.45 + var(--bm-x, 0px) * 0.42),
-      0
-    ) scale(.72);
-  }
-  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(.18); }
 }
 .bm-item:hover, .bm-item:focus-visible {
   z-index: 3;
