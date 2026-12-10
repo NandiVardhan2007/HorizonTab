@@ -289,11 +289,71 @@ function faviconFor(url, size = 32) {
 
 function flattenBookmarks(nodes, out = []) {
   for (const n of nodes || []) {
-    if (n.url && /^https?:|^file:/i.test(n.url)) out.push({ title: n.title || n.url, url: n.url });
+    if (n.url && /^https?:|^file:/i.test(n.url)) out.push({ id: n.id, title: n.title || n.url, url: n.url });
     if (n.children) flattenBookmarks(n.children, out);
   }
   return out;
 }
+
+const bmMenu = document.createElement('div');
+bmMenu.className = 'menu bm-ctx';
+bmMenu.setAttribute('role', 'menu');
+bmMenu.hidden = true;
+document.body.append(bmMenu);
+let bmMenuTarget = null;
+const closeBmMenu = () => { bmMenu.hidden = true; bmMenuTarget = null; };
+document.addEventListener('pointerdown', (e) => { if (!bmMenu.contains(e.target)) closeBmMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBmMenu(); });
+
+function openBmEdit(bm) {
+  if (!bookmarksBar || !bm) return;
+  bookmarksBar.querySelector('.bm-edit-pop')?.remove();
+  const form = document.createElement('form');
+  form.className = 'bm-edit-pop';
+  form.autocomplete = 'off';
+  form.innerHTML = `
+    <div class="bm-edit-title">Edit bookmark</div>
+    <input type="text" name="title" placeholder="Name" aria-label="Bookmark name" required>
+    <input type="text" name="url" inputmode="url" placeholder="https://example.com" aria-label="Bookmark URL" required>
+    <div class="bm-edit-actions">
+      <button type="button" class="btn sm ghost bm-edit-cancel">Cancel</button>
+      <button type="submit" class="btn sm primary">Save</button>
+    </div>`;
+  const titleIn = form.querySelector('input[name="title"]');
+  const urlIn = form.querySelector('input[name="url"]');
+  titleIn.value = bm.title || '';
+  urlIn.value = bm.url || '';
+  form.querySelector('.bm-edit-cancel').addEventListener('click', () => form.remove());
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = titleIn.value.trim();
+    let url = urlIn.value.trim();
+    if (!url) return;
+    if (!/^[a-z]+:/i.test(url)) url = 'https://' + url;
+    try {
+      await chrome.bookmarks.update(bm.id, { title: title || url, url });
+    } catch { /* ignore */ }
+    form.remove();
+    renderBookmarksBar();
+  });
+  bookmarksBar.append(form);
+  setTimeout(() => { titleIn.focus(); titleIn.select(); }, 20);
+}
+
+bmMenu.addEventListener('click', async (e) => {
+  const act = e.target.closest('button')?.dataset.act;
+  const bm = bmMenuTarget;
+  if (!act || !bm) return;
+  closeBmMenu();
+  if (act === 'open-new') {
+    window.open(bm.url, '_blank', 'noopener');
+  } else if (act === 'edit') {
+    openBmEdit(bm);
+  } else if (act === 'remove') {
+    try { await chrome.bookmarks.remove(bm.id); } catch { /* ignore */ }
+    renderBookmarksBar();
+  }
+});
 
 async function renderBookmarksBar() {
   if (!bookmarksBar || !bookmarksBtn) return;
@@ -400,6 +460,23 @@ async function renderBookmarksBar() {
     a.addEventListener('focus', () => { hubLabel.textContent = bm.title; });
     a.addEventListener('pointerleave', () => { hubLabel.textContent = 'Bookmarks'; });
     a.addEventListener('blur', () => { hubLabel.textContent = 'Bookmarks'; });
+    a.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      closePageMenu();
+      bmMenuTarget = bm;
+      bmMenu.innerHTML = `
+        <button type="button" role="menuitem" data-act="edit">Edit bookmark…</button>
+        <button type="button" role="menuitem" data-act="open-new">Open in new tab</button>
+        <hr>
+        <button type="button" role="menuitem" data-act="remove" class="danger">Remove</button>`;
+      bmMenu.hidden = false;
+      const mw = bmMenu.offsetWidth, mh = bmMenu.offsetHeight;
+      bmMenu.style.left = Math.min(e.clientX, innerWidth - mw - 8) + 'px';
+      bmMenu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - mh - 8)) + 'px';
+      bmMenu.querySelector('button')?.focus();
+    });
     bookmarksBar.append(a);
   });
 }
@@ -532,6 +609,8 @@ async function setBookmarksOpen(open) {
     return;
   }
   if (bookmarksBar.hidden || bmClosing) return;
+  closeBmMenu();
+  bookmarksBar.querySelector('.bm-edit-pop')?.remove();
   bmClosing = true;
   bookmarksBtn.setAttribute('aria-expanded', 'false');
   bookmarksBtn.setAttribute('aria-pressed', 'false');
