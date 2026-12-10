@@ -351,6 +351,7 @@ async function renderBookmarksBar() {
 
   // Full 360° circle around the center hub (up to 10 in inner ring, 10 in outer ring)
   const shown = items.slice(0, 20);
+  bookmarksBar.style.setProperty('--bm-n', String(shown.length));
   const ring1Count = Math.min(10, shown.length);
   const ring2Count = Math.max(0, shown.length - ring1Count);
   const r1 = Math.min(148, Math.max(106, Math.min(innerWidth, innerHeight) * 0.19));
@@ -536,7 +537,7 @@ function setBookmarksOpen(open) {
       bookmarksBar.classList.remove('closing');
       bookmarksBtn.classList.remove('bm-hidden');
     }
-  }, 240);
+  }, 540);
 }
 
 bookmarksBtn?.addEventListener('click', () => setBookmarksOpen(bookmarksBar.hidden));
