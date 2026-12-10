@@ -288,19 +288,37 @@ function flattenBookmarks(nodes, out = []) {
 
 async function renderBookmarksBar() {
   if (!bookmarksBar || !bookmarksBtn) return;
-  let items = [];
-  if (globalThis.chrome?.bookmarks?.getTree) {
-    try {
-      const tree = await chrome.bookmarks.getTree();
-      items = flattenBookmarks(tree);
-    } catch { /* ignore */ }
-  }
   bookmarksBar.innerHTML = '';
   const br = bookmarksBtn.getBoundingClientRect();
   const cx = br.left + br.width / 2;
   const cy = br.top + br.height / 2;
   bookmarksBar.style.setProperty('--bm-cx', `${cx.toFixed(1)}px`);
   bookmarksBar.style.setProperty('--bm-cy', `${cy.toFixed(1)}px`);
+
+  if (!globalThis.chrome?.bookmarks) {
+    const empty = document.createElement('span');
+    empty.className = 'bm-empty';
+    empty.textContent = 'Reload extension to enable bookmarks';
+    bookmarksBar.append(empty);
+    return;
+  }
+
+  let items = [];
+  try {
+    const tree = await chrome.bookmarks.getTree();
+    const rootChildren = tree?.[0]?.children || [];
+    const barNode = rootChildren.find((n) => n.id === '1' || /bookmarks?\s*bar/i.test(n.title || '')) || rootChildren[0];
+    const seen = new Set();
+    const pushUnique = (list) => {
+      for (const bm of list) {
+        if (!seen.has(bm.url)) { seen.add(bm.url); items.push(bm); }
+      }
+    };
+    if (barNode) pushUnique(flattenBookmarks([barNode]));
+    for (const node of rootChildren) {
+      if (node !== barNode) pushUnique(flattenBookmarks([node]));
+    }
+  } catch { /* ignore */ }
 
   if (!items.length) {
     const empty = document.createElement('span');
@@ -341,6 +359,13 @@ async function renderBookmarksBar() {
     img.src = chromeFavicon(bm.url, 32) || '';
     img.alt = '';
     img.loading = 'lazy';
+    img.addEventListener('error', () => {
+      img.remove();
+      const ch = document.createElement('span');
+      ch.className = 'bm-mono';
+      ch.textContent = (bm.title || hostOf(bm.url) || '?').trim()[0]?.toUpperCase() || '?';
+      a.prepend(ch);
+    }, { once: true });
     const label = document.createElement('span');
     label.className = 'bm-tip';
     label.textContent = bm.title;
@@ -2431,6 +2456,9 @@ function readWallBrightness() {
 let wallPalette = [];
 function readWallPalette() {
   wallPalette = pictureColors(wallMediaEl());
+  const root = document.documentElement.style;
+  if (wallPalette[0]) root.setProperty('--wall-tint', wallPalette[0]);
+  if (wallPalette[1]) root.setProperty('--wall-tint-2', wallPalette[1]);
   applyGlass();
   applyClockColor();
   if (sdlg.open) settingsUI.refresh();

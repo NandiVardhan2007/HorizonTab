@@ -239,12 +239,12 @@ body.clock-mini .date::before {
   --count: 8;
   padding: calc(var(--gap) * .95);
   border-radius: calc(var(--tile-radius) + var(--gap));
-  background: rgba(24, 24, 30, .54);
-  border: 1px solid rgba(255,255,255,.14);
-  border-top-color: rgba(255,255,255,.32);
+  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 14%, rgba(20, 22, 28, .56));
+  border: 1px solid color-mix(in srgb, var(--wall-tint, #ffffff) 22%, rgba(255,255,255,.14));
+  border-top-color: color-mix(in srgb, var(--wall-tint, #ffffff) 36%, rgba(255,255,255,.32));
   backdrop-filter: blur(28px) saturate(1.85);
   -webkit-backdrop-filter: blur(28px) saturate(1.85);
-  box-shadow: 0 22px 52px -12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.06);
+  box-shadow: 0 22px 52px -12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.06);
   transition: opacity .6s var(--ease), transform .6s var(--ease), min-width .45s var(--ease);
   overflow: visible;
 }
@@ -1293,7 +1293,8 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18);
   display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
   color: rgba(255,255,255,.92); font: 600 12.5px/1 Inter, system-ui, sans-serif;
-  background: rgba(12, 17, 20, .42);
+  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 14%, rgba(16, 18, 24, .54));
+  border: 1px solid color-mix(in srgb, var(--wall-tint, #ffffff) 24%, rgba(255,255,255,.18));
   backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
   box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.08);
   transition: background .2s ease, transform .2s ease, color .2s ease;
@@ -1307,7 +1308,8 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   position: fixed; top: 68px; right: 22px; z-index: 10;
   width: min(360px, calc(100vw - 32px)); max-height: min(440px, calc(100vh - 120px));
   display: flex; flex-direction: column; border-radius: 20px; overflow: hidden;
-  background: rgba(12, 17, 20, .74); border: 1px solid rgba(255,255,255,.16);
+  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 16%, rgba(16, 18, 24, .76));
+  border: 1px solid color-mix(in srgb, var(--wall-tint, #ffffff) 24%, rgba(255,255,255,.16));
   backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%);
   box-shadow: 0 20px 50px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.08);
   animation: bm-in .2s cubic-bezier(.2,.8,.2,1) both;
@@ -1361,8 +1363,8 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   width: 42px; height: 42px; border-radius: 50%;
   display: grid; place-items: center;
   pointer-events: auto; text-decoration: none;
-  background: rgba(24, 24, 30, .62);
-  border: 1px solid rgba(255,255,255,.18);
+  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 16%, rgba(20, 22, 28, .62));
+  border: 1px solid color-mix(in srgb, var(--wall-tint, #ffffff) 26%, rgba(255,255,255,.18));
   backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
   box-shadow: 0 10px 26px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16);
   transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1);
@@ -1381,6 +1383,7 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
   outline: none;
 }
 .bm-item img { width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+.bm-mono { font: 700 14px/1 Inter, system-ui, sans-serif; color: rgba(255,255,255,.92); }
 .bm-tip {
   position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(-3px);
   max-width: 140px; padding: 4px 9px; border-radius: 999px;
