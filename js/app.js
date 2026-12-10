@@ -689,12 +689,16 @@ async function setBookmarksOpen(open) {
 
 bookmarksBtn?.addEventListener('click', () => setBookmarksOpen(bookmarksBar.hidden));
 document.addEventListener('pointerdown', (e) => {
-  if (bookmarksBar && !bookmarksBar.hidden && !bookmarksBar.contains(e.target) && !bookmarksBtn?.contains(e.target)) {
+  if (bookmarksBar && !bookmarksBar.hidden && !bookmarksBar.contains(e.target) && !bookmarksBtn?.contains(e.target) && !bmMenu.contains(e.target)) {
     setBookmarksOpen(false);
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && bookmarksBar && !bookmarksBar.hidden) setBookmarksOpen(false);
+  if (e.key !== 'Escape' || !bookmarksBar || bookmarksBar.hidden) return;
+  const editPop = bookmarksBar.querySelector('.bm-edit-pop');
+  if (editPop) { editPop.remove(); return; }
+  if (!bmMenu.hidden) { closeBmMenu(); return; }
+  setBookmarksOpen(false);
 });
 
 /* ---------- background right-click menu (Settings, Add widget, Show/Hide widgets) ---------- */
