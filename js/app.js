@@ -299,16 +299,31 @@ async function renderBookmarksBar() {
   if (!bookmarksBar || !bookmarksBtn) return;
   bookmarksBar.innerHTML = '';
   const br = bookmarksBtn.getBoundingClientRect();
-  const cx = br.left + br.width / 2;
-  const cy = br.top + br.height / 2;
-  bookmarksBar.style.setProperty('--bm-cx', `${cx.toFixed(1)}px`);
-  bookmarksBar.style.setProperty('--bm-cy', `${cy.toFixed(1)}px`);
+  const startDx = (br.left + br.width / 2) - innerWidth / 2;
+  const startDy = (br.top + br.height / 2) - innerHeight / 2;
+  bookmarksBar.style.setProperty('--bm-start-x', `${startDx.toFixed(1)}px`);
+  bookmarksBar.style.setProperty('--bm-start-y', `${startDy.toFixed(1)}px`);
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'bm-backdrop';
+  backdrop.addEventListener('click', () => setBookmarksOpen(false));
+
+  const hub = document.createElement('button');
+  hub.type = 'button';
+  hub.className = 'bm-hub';
+  hub.title = 'Close bookmarks';
+  hub.setAttribute('aria-label', 'Close bookmarks');
+  hub.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6.5 4.5h11a1 1 0 0 1 1 1v14.5l-6.5-4-6.5 4V5.5a1 1 0 0 1 1-1Z"/></svg>';
+  hub.addEventListener('click', () => setBookmarksOpen(false));
+
+  const hubLabel = document.createElement('div');
+  hubLabel.className = 'bm-hub-label';
+  hubLabel.textContent = 'Bookmarks';
+
+  bookmarksBar.append(backdrop, hub, hubLabel);
 
   if (!globalThis.chrome?.bookmarks) {
-    const empty = document.createElement('span');
-    empty.className = 'bm-empty';
-    empty.textContent = 'Reload extension to enable bookmarks';
-    bookmarksBar.append(empty);
+    hubLabel.textContent = 'Reload extension to enable bookmarks';
     return;
   }
 
@@ -330,27 +345,24 @@ async function renderBookmarksBar() {
   } catch { /* ignore */ }
 
   if (!items.length) {
-    const empty = document.createElement('span');
-    empty.className = 'bm-empty';
-    empty.textContent = 'No bookmarks found';
-    bookmarksBar.append(empty);
+    hubLabel.textContent = 'No bookmarks found';
     return;
   }
 
-  // Fan bookmarks in concentric radial arcs below-left of the bookmarks button
-  const shown = items.slice(0, 12);
-  const ring1Count = Math.min(5, shown.length);
+  // Full 360° circle around the center hub (up to 10 in inner ring, 10 in outer ring)
+  const shown = items.slice(0, 20);
+  const ring1Count = Math.min(10, shown.length);
   const ring2Count = Math.max(0, shown.length - ring1Count);
+  const r1 = Math.min(148, Math.max(106, Math.min(innerWidth, innerHeight) * 0.19));
+  const r2 = Math.min(232, r1 + 78);
 
   shown.forEach((bm, idx) => {
     const inRing2 = idx >= ring1Count;
     const count = inRing2 ? ring2Count : ring1Count;
     const pos = inRing2 ? idx - ring1Count : idx;
-    const r = inRing2 ? 136 : 78;
-    const startDeg = inRing2 ? 194 : 188;
-    const endDeg = inRing2 ? 76 : 82;
-    const t = count === 1 ? 0.5 : pos / (count - 1);
-    const rad = ((startDeg + (endDeg - startDeg) * t) * Math.PI) / 180;
+    const r = inRing2 ? r2 : r1;
+    const angleOffset = inRing2 ? Math.PI / count : 0;
+    const rad = -Math.PI / 2 + (pos / count) * Math.PI * 2 + angleOffset;
     const dx = Math.cos(rad) * r;
     const dy = Math.sin(rad) * r;
 
@@ -375,10 +387,16 @@ async function renderBookmarksBar() {
       ch.textContent = (bm.title || hostOf(bm.url) || '?').trim()[0]?.toUpperCase() || '?';
       a.prepend(ch);
     }, { once: true });
+
     const label = document.createElement('span');
     label.className = 'bm-tip';
     label.textContent = bm.title;
     a.append(img, label);
+
+    a.addEventListener('pointerenter', () => { hubLabel.textContent = bm.title; });
+    a.addEventListener('focus', () => { hubLabel.textContent = bm.title; });
+    a.addEventListener('pointerleave', () => { hubLabel.textContent = 'Bookmarks'; });
+    a.addEventListener('blur', () => { hubLabel.textContent = 'Bookmarks'; });
     bookmarksBar.append(a);
   });
 }
@@ -498,11 +516,27 @@ updateTabsCount();
 
 function setBookmarksOpen(open) {
   if (!bookmarksBar || !bookmarksBtn) return;
-  if (open) setTabsOpen(false);
-  bookmarksBar.hidden = !open;
-  bookmarksBtn.setAttribute('aria-expanded', String(open));
-  bookmarksBtn.setAttribute('aria-pressed', String(open));
-  if (open) renderBookmarksBar();
+  if (open) {
+    setTabsOpen(false);
+    bookmarksBar.hidden = false;
+    bookmarksBar.classList.remove('closing');
+    bookmarksBtn.setAttribute('aria-expanded', 'true');
+    bookmarksBtn.setAttribute('aria-pressed', 'true');
+    bookmarksBtn.classList.add('bm-hidden');
+    renderBookmarksBar();
+    return;
+  }
+  if (bookmarksBar.hidden) return;
+  bookmarksBtn.setAttribute('aria-expanded', 'false');
+  bookmarksBtn.setAttribute('aria-pressed', 'false');
+  bookmarksBar.classList.add('closing');
+  setTimeout(() => {
+    if (bookmarksBar.classList.contains('closing')) {
+      bookmarksBar.hidden = true;
+      bookmarksBar.classList.remove('closing');
+      bookmarksBtn.classList.remove('bm-hidden');
+    }
+  }, 240);
 }
 
 bookmarksBtn?.addEventListener('click', () => setBookmarksOpen(bookmarksBar.hidden));

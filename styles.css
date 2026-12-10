@@ -1350,44 +1350,94 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
 .tab-x:hover { background: rgba(255,255,255,.16); color: #fff; }
 .tabs-empty { padding: 18px 12px; text-align: center; font: 500 12.5px Inter, system-ui, sans-serif; color: rgba(255,255,255,.52); }
 
-/* Radial bookmarks orbit toggled by #bookmarksBtn */
+/* Center-stage radial bookmarks hub toggled by #bookmarksBtn */
+#bookmarksBtn.bm-hidden { opacity: 0; transform: scale(.7); pointer-events: none; }
 .bm-bar {
-  position: fixed; inset: 0; z-index: 10;
+  position: fixed; inset: 0; z-index: 15;
   pointer-events: none;
 }
 .bm-bar[hidden] { display: none; }
+.bm-backdrop {
+  position: fixed; inset: 0; pointer-events: auto;
+  background: rgba(6, 8, 12, .42);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  animation: bm-fade .26s ease both;
+}
+.bm-bar.closing .bm-backdrop { animation: bm-fade-out .22s ease both; }
+@keyframes bm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.bm-hub {
+  position: fixed; left: 50%; top: 50%;
+  width: 56px; height: 56px; margin: -28px 0 0 -28px;
+  border-radius: 50%; border: 1px solid rgba(255,255,255,.35);
+  display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  background: #fff; color: #0f1d21;
+  box-shadow: 0 18px 46px rgba(0,0,0,.45), 0 0 0 6px rgba(255,255,255,.08);
+  animation: bm-hub-in .46s cubic-bezier(.22, 1.18, .36, 1) both;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.bm-hub:hover { transform: scale(1.07); box-shadow: 0 20px 50px rgba(0,0,0,.5), 0 0 0 8px rgba(255,255,255,.12); }
+.bm-bar.closing .bm-hub { animation: bm-hub-out .22s ease forwards; }
+@keyframes bm-hub-in {
+  from { opacity: .6; transform: translate3d(var(--bm-start-x, 35vw), var(--bm-start-y, -40vh), 0) scale(.72); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes bm-hub-out {
+  to { opacity: 0; transform: translate3d(var(--bm-start-x, 35vw), var(--bm-start-y, -40vh), 0) scale(.72); }
+}
+
+.bm-hub-label {
+  position: fixed; left: 50%; top: calc(50% + 40px);
+  transform: translateX(-50%);
+  max-width: 240px; padding: 4px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 14%, rgba(16, 18, 24, .78));
+  border: 1px solid rgba(255,255,255,.16);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  color: rgba(255,255,255,.92); font: 600 12px/1.25 Inter, system-ui, sans-serif;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+  animation: bm-fade .3s .12s ease both;
+}
+.bm-bar.closing .bm-hub-label { opacity: 0; transition: opacity .14s ease; }
+
 .bm-item {
-  position: fixed;
-  left: calc(var(--bm-cx, 90vw) - 21px);
-  top: calc(var(--bm-cy, 42px) - 21px);
-  width: 42px; height: 42px; border-radius: 50%;
+  position: fixed; left: 50%; top: 50%;
+  width: 50px; height: 50px; margin: -25px 0 0 -25px;
+  border-radius: 50%;
   display: grid; place-items: center;
   pointer-events: auto; text-decoration: none;
-  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 16%, rgba(20, 22, 28, .62));
+  background: color-mix(in srgb, var(--wall-tint, #8fb4ff) 16%, rgba(20, 22, 28, .66));
   border: 1px solid color-mix(in srgb, var(--wall-tint, #ffffff) 26%, rgba(255,255,255,.18));
   backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
-  box-shadow: 0 10px 26px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16);
+  box-shadow: 0 12px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.18);
   transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1);
   transition: transform .2s cubic-bezier(.34, 1.4, .64, 1), background .15s ease, border-color .15s ease;
-  animation: bm-orb .42s cubic-bezier(.34, 1.4, .64, 1) calc(var(--bm-i, 0) * 26ms) both;
+  animation: bm-orb .46s cubic-bezier(.34, 1.32, .64, 1) calc(110ms + var(--bm-i, 0) * 24ms) both;
+}
+.bm-bar.closing .bm-item {
+  animation: bm-orb-out .2s ease forwards;
 }
 @keyframes bm-orb {
-  from { opacity: 0; transform: translate3d(0, 0, 0) scale(.35); }
+  from { opacity: 0; transform: translate3d(0, 0, 0) scale(.25); }
   to { opacity: 1; transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1); }
 }
+@keyframes bm-orb-out {
+  to { opacity: 0; transform: translate3d(0, 0, 0) scale(.3); }
+}
 .bm-item:hover, .bm-item:focus-visible {
-  z-index: 2;
-  background: rgba(255,255,255,.22);
-  border-color: rgba(255,255,255,.45);
-  transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1.16);
+  z-index: 3;
+  background: rgba(255,255,255,.24);
+  border-color: rgba(255,255,255,.55);
+  transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1.18);
   outline: none;
 }
-.bm-item img { width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
-.bm-mono { font: 700 14px/1 Inter, system-ui, sans-serif; color: rgba(255,255,255,.92); }
+.bm-item img { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; }
+.bm-mono { font: 700 15px/1 Inter, system-ui, sans-serif; color: rgba(255,255,255,.92); }
 .bm-tip {
   position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(-3px);
-  max-width: 140px; padding: 4px 9px; border-radius: 999px;
-  background: rgba(16, 20, 24, .82); border: 1px solid rgba(255,255,255,.16);
+  max-width: 150px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(16, 20, 24, .86); border: 1px solid rgba(255,255,255,.16);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   color: #fff; font: 550 11px/1.2 Inter, system-ui, sans-serif;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1396,15 +1446,6 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
 }
 .bm-item:hover .bm-tip, .bm-item:focus-visible .bm-tip {
   opacity: 1; transform: translateX(-50%) translateY(0);
-}
-.bm-empty {
-  position: fixed;
-  left: calc(var(--bm-cx, 90vw) - 70px);
-  top: calc(var(--bm-cy, 42px) + 32px);
-  padding: 6px 12px; border-radius: 999px;
-  background: rgba(24, 24, 30, .72); border: 1px solid rgba(255,255,255,.16);
-  backdrop-filter: blur(20px);
-  font: 500 12px Inter, system-ui, sans-serif; color: rgba(255,255,255,.72);
 }
 
 /* =====================================================================
