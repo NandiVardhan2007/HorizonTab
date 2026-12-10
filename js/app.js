@@ -287,7 +287,7 @@ function flattenBookmarks(nodes, out = []) {
 }
 
 async function renderBookmarksBar() {
-  if (!bookmarksBar) return;
+  if (!bookmarksBar || !bookmarksBtn) return;
   let items = [];
   if (globalThis.chrome?.bookmarks?.getTree) {
     try {
@@ -296,6 +296,12 @@ async function renderBookmarksBar() {
     } catch { /* ignore */ }
   }
   bookmarksBar.innerHTML = '';
+  const br = bookmarksBtn.getBoundingClientRect();
+  const cx = br.left + br.width / 2;
+  const cy = br.top + br.height / 2;
+  bookmarksBar.style.setProperty('--bm-cx', `${cx.toFixed(1)}px`);
+  bookmarksBar.style.setProperty('--bm-cy', `${cy.toFixed(1)}px`);
+
   if (!items.length) {
     const empty = document.createElement('span');
     empty.className = 'bm-empty';
@@ -303,21 +309,44 @@ async function renderBookmarksBar() {
     bookmarksBar.append(empty);
     return;
   }
-  for (const bm of items) {
+
+  // Fan bookmarks in concentric radial arcs below-left of the bookmarks button
+  const shown = items.slice(0, 12);
+  const ring1Count = Math.min(5, shown.length);
+  const ring2Count = Math.max(0, shown.length - ring1Count);
+
+  shown.forEach((bm, idx) => {
+    const inRing2 = idx >= ring1Count;
+    const count = inRing2 ? ring2Count : ring1Count;
+    const pos = inRing2 ? idx - ring1Count : idx;
+    const r = inRing2 ? 136 : 78;
+    const startDeg = inRing2 ? 194 : 188;
+    const endDeg = inRing2 ? 76 : 82;
+    const t = count === 1 ? 0.5 : pos / (count - 1);
+    const rad = ((startDeg + (endDeg - startDeg) * t) * Math.PI) / 180;
+    const dx = Math.cos(rad) * r;
+    const dy = Math.sin(rad) * r;
+
     const a = document.createElement('a');
     a.className = 'bm-item';
     a.href = bm.url;
     a.title = bm.title;
+    a.setAttribute('aria-label', bm.title);
     if (state.settings.appsNewTab) { a.target = '_blank'; a.rel = 'noopener'; }
+    a.style.setProperty('--bm-x', `${dx.toFixed(1)}px`);
+    a.style.setProperty('--bm-y', `${dy.toFixed(1)}px`);
+    a.style.setProperty('--bm-i', String(idx));
+
     const img = document.createElement('img');
     img.src = chromeFavicon(bm.url, 32) || '';
     img.alt = '';
     img.loading = 'lazy';
     const label = document.createElement('span');
+    label.className = 'bm-tip';
     label.textContent = bm.title;
     a.append(img, label);
     bookmarksBar.append(a);
-  }
+  });
 }
 
 /* ---------- open tabs switcher pill & drawer ---------- */

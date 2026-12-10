@@ -1348,31 +1348,61 @@ dialog.settings .wall-for { margin: 2px 0 8px; }
 .tab-x:hover { background: rgba(255,255,255,.16); color: #fff; }
 .tabs-empty { padding: 18px 12px; text-align: center; font: 500 12.5px Inter, system-ui, sans-serif; color: rgba(255,255,255,.52); }
 
-/* Linear bookmarks bar toggled by #bookmarksBtn */
+/* Radial bookmarks orbit toggled by #bookmarksBtn */
 .bm-bar {
-  position: fixed; top: 68px; left: 22px; right: 22px; z-index: 9;
-  display: flex; align-items: center; gap: 6px; padding: 7px 10px;
-  border-radius: 999px;
-  background: rgba(12, 17, 20, .62); border: 1px solid rgba(255,255,255,.16);
-  backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
-  box-shadow: 0 14px 36px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.08);
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  animation: bm-in .2s cubic-bezier(.2,.8,.2,1) both;
+  position: fixed; inset: 0; z-index: 10;
+  pointer-events: none;
 }
-.bm-bar::-webkit-scrollbar { display: none; }
 .bm-bar[hidden] { display: none; }
-@keyframes bm-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 .bm-item {
-  flex: none; display: inline-flex; align-items: center; gap: 7px;
-  max-width: 180px; padding: 5px 11px 5px 8px; border-radius: 999px;
-  color: rgba(255,255,255,.92); text-decoration: none;
-  font: 500 12.5px/1.2 Inter, system-ui, sans-serif;
-  background: rgba(255,255,255,.07); transition: background .15s ease, transform .15s ease;
+  position: fixed;
+  left: calc(var(--bm-cx, 90vw) - 21px);
+  top: calc(var(--bm-cy, 42px) - 21px);
+  width: 42px; height: 42px; border-radius: 50%;
+  display: grid; place-items: center;
+  pointer-events: auto; text-decoration: none;
+  background: rgba(24, 24, 30, .62);
+  border: 1px solid rgba(255,255,255,.18);
+  backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 10px 26px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16);
+  transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1);
+  transition: transform .2s cubic-bezier(.34, 1.4, .64, 1), background .15s ease, border-color .15s ease;
+  animation: bm-orb .42s cubic-bezier(.34, 1.4, .64, 1) calc(var(--bm-i, 0) * 26ms) both;
 }
-.bm-item:hover { background: rgba(255,255,255,.17); transform: translateY(-1px); }
-.bm-item img { width: 15px; height: 15px; border-radius: 4px; flex: none; object-fit: contain; }
-.bm-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bm-empty { padding: 4px 10px; font: 500 12.5px Inter, system-ui, sans-serif; color: rgba(255,255,255,.6); }
+@keyframes bm-orb {
+  from { opacity: 0; transform: translate3d(0, 0, 0) scale(.35); }
+  to { opacity: 1; transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1); }
+}
+.bm-item:hover, .bm-item:focus-visible {
+  z-index: 2;
+  background: rgba(255,255,255,.22);
+  border-color: rgba(255,255,255,.45);
+  transform: translate3d(var(--bm-x, 0px), var(--bm-y, 0px), 0) scale(1.16);
+  outline: none;
+}
+.bm-item img { width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+.bm-tip {
+  position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(-3px);
+  max-width: 140px; padding: 4px 9px; border-radius: 999px;
+  background: rgba(16, 20, 24, .82); border: 1px solid rgba(255,255,255,.16);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  color: #fff; font: 550 11px/1.2 Inter, system-ui, sans-serif;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; pointer-events: none;
+  transition: opacity .14s ease, transform .14s ease;
+}
+.bm-item:hover .bm-tip, .bm-item:focus-visible .bm-tip {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+.bm-empty {
+  position: fixed;
+  left: calc(var(--bm-cx, 90vw) - 70px);
+  top: calc(var(--bm-cy, 42px) + 32px);
+  padding: 6px 12px; border-radius: 999px;
+  background: rgba(24, 24, 30, .72); border: 1px solid rgba(255,255,255,.16);
+  backdrop-filter: blur(20px);
+  font: 500 12px Inter, system-ui, sans-serif; color: rgba(255,255,255,.72);
+}
 
 /* =====================================================================
    Widgets — same glass as the app bar, a shade darker
