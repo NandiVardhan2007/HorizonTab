@@ -278,6 +278,15 @@ function applyWidgetsShown() {
 const bookmarksBtn = $('#bookmarksBtn');
 const bookmarksBar = $('#bookmarksBar');
 
+function faviconFor(url, size = 32) {
+  if (!url) return '';
+  if (globalThis.chrome?.runtime?.getURL) {
+    return chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(url)}&size=${size}`);
+  }
+  const h = hostOf(url);
+  return h ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=${size}` : '';
+}
+
 function flattenBookmarks(nodes, out = []) {
   for (const n of nodes || []) {
     if (n.url && /^https?:|^file:/i.test(n.url)) out.push({ title: n.title || n.url, url: n.url });
@@ -356,7 +365,7 @@ async function renderBookmarksBar() {
     a.style.setProperty('--bm-i', String(idx));
 
     const img = document.createElement('img');
-    img.src = chromeFavicon(bm.url, 32) || '';
+    img.src = faviconFor(bm.url, 32);
     img.alt = '';
     img.loading = 'lazy';
     img.addEventListener('error', () => {
@@ -417,7 +426,7 @@ function drawTabsList() {
     btn.className = 'tab-go';
     btn.title = t.url || t.title || '';
     const img = document.createElement('img');
-    img.src = t.favIconUrl || chromeFavicon(t.url || '', 32) || '';
+    img.src = t.favIconUrl || faviconFor(t.url || '', 32);
     img.alt = '';
     img.loading = 'lazy';
     const meta = document.createElement('span');
