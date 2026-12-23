@@ -2,11 +2,15 @@
   "manifest_version": 3,
   "name": "Horizon Tab",
   "version": "1.0.0",
-  "description": "A calm TV-style new tab page with a depth clock, Mac Dock shortcuts, and customizable widgets.",
+  "description": "A calm TV-style new tab page with a depth clock, an app dock, and customizable widgets.",
   "author": "Kovvuri Nandi Vardhan Reddy",
   "homepage_url": "https://github.com/NandiVardhan2007/HorizonTab",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
+  },
+  "background": {
+    "service_worker": "js/background.js",
+    "type": "module"
   },
   "content_scripts": [
     {
@@ -52,7 +56,9 @@
     "bookmarks",
     "tabs",
     "geolocation",
-    "identity"
+    "identity",
+    "alarms",
+    "notifications"
   ],
   "host_permissions": [
     "<all_urls>"

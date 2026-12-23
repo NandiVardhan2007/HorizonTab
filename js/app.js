@@ -14,6 +14,7 @@ import { loadGoogleAccounts } from './google-widget.js';
 import { checkForUpdate, dismissUpdate, currentVersion, REPO } from './updates.js';
 import { pictureColors, clockFillFor } from './palette.js';
 import { coverRect, renderClockSwatches } from './clock-scene.js';
+import { renderLiquidClock } from './clock-glass.js';
 import { runPixelSwap, cancelPixelSwap } from './pixel-swap.js';
 import {
   SCHEMA_VERSION, DEFAULT_SETTINGS, BUILTINS, CLOCK_KEYS,
@@ -125,13 +126,13 @@ function applyTypeStyle() {
   applyClockColor();
   if (typeof updateArrows === 'function') requestAnimationFrame(updateArrows);
   if (typeof fitTopbar === 'function') requestAnimationFrame(fitTopbar);
+  if (typeof tick === 'function' && state && !st.clockMini && clockStyle === 'glass') {
+    lastMinute = '';
+    requestAnimationFrame(() => tick());
+  }
 }
 
 /* ============================ state ============================ */
-
-const modeMeta = (id) => MODES.find((m) => m.id === id);
-const MAX_MODES = 5;
-const EXTRA_MODE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
 
 let state;
 const iconCache = new Map(); // appId -> data URL
@@ -146,15 +147,20 @@ const listForItem = (item, p = profile()) => (isShortcut(item, p) ? shortcutsLis
 
 let saveTimer = null;
 let selfWrite = false;
-function save() {
-  stashClock(state);
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    selfWrite = true;
-    await store.set({ state });
-    setTimeout(() => (selfWrite = false), 50);
-  }, 60);
+let clockPending = false; // a new wallpaper is chosen but its own clock settings aren't loaded yet
+async function writeState() {
+  saveTimer = null;
+  selfWrite = true;
+  try { await store.set({ state }); } finally { setTimeout(() => (selfWrite = false), 50); }
 }
+function save() {
+  if (!clockPending) stashClock(state);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeState, 60);
+}
+function dropPendingSave() { clearTimeout(saveTimer); saveTimer = null; }
+// Leaving the page within those 60 ms must not lose the last change.
+addEventListener('pagehide', () => { if (saveTimer) { dropPendingSave(); writeState(); } });
 
 async function loadIcons(apps) {
   const keys = apps.filter((a) => a.icon?.kind === 'data' && !iconCache.has(a.id)).map((a) => 'icon:' + a.id);
@@ -176,6 +182,7 @@ const dateEl = $('#dateText');
 const clockEl = $('#clock');
 const mondTimeEl = $('#mondTime');
 let lastMinute = '';
+let tickTimer;
 function tick() {
   const now = new Date();
   setClock24(state.settings.clock24); // every time on the page follows the clock's 12/24-hour choice
@@ -187,6 +194,7 @@ function tick() {
   const key = `${hh}:${m}:${style}`;
   if (key !== lastMinute) {
     lastMinute = key;
+    if (style !== 'glass') clockEl.removeAttribute('aria-label');
     if (style === 'mond') {
       const day = now.toLocaleDateString(undefined, { weekday: 'long' }).toUpperCase();
       const dNum = now.getDate();
@@ -197,6 +205,10 @@ function tick() {
         mondTimeEl.textContent = `-${hh}:${m}-`;
         mondTimeEl.hidden = false;
       }
+    } else if (style === 'glass') {
+      renderLiquidClock(clockEl, `${hh}:${m}`);
+      dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+      if (mondTimeEl) mondTimeEl.hidden = true;
     } else {
       clockEl.textContent = `${hh}:${m}`;
       dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -205,7 +217,8 @@ function tick() {
     document.title = 'New Tab';
     if (typeof fitTopbar === 'function') requestAnimationFrame(fitTopbar);
   }
-  setTimeout(tick, 1000 - now.getMilliseconds() + 5);
+  clearTimeout(tickTimer); // tick() is also called directly: keep a single timer
+  tickTimer = setTimeout(tick, 1000 - now.getMilliseconds() + 5);
 }
 
 /* ============================ top bar ============================ */
@@ -403,6 +416,7 @@ async function renderBookmarksBar() {
       if (node !== barNode) pushUnique(flattenBookmarks([node]));
     }
   } catch { /* ignore */ }
+  if (!hub.isConnected) return; // opened or redrawn again while the bookmarks were loading
 
   if (!items.length) {
     hubLabel.textContent = 'No bookmarks found';
@@ -898,7 +912,10 @@ async function renderDock() {
   for (const item of allDockItems()) if (needsIcon(item)) queueIcon(item);
 }
 
+// The app as it is in the state now: another tab's save swaps the whole state for a fresh copy.
+const liveApp = (app) => findApp(app.id) || app;
 function refreshTile(app) {
+  app = liveApp(app);
   dock.querySelectorAll(`.tile[data-id="${app.id}"]`).forEach((old) => old.replaceWith(tileFor(app)));
 }
 
@@ -933,6 +950,7 @@ async function fetchIconFor(app, { skipBrandfetch = false } = {}) {
 }
 
 async function applyIcon(app, res) {
+  app = liveApp(app);
   if (res.kind === 'remote') {
     app.icon = { kind: 'remote', url: res.url, source: res.source, at: Date.now(), pv: ICON_PIPELINE };
     iconCache.delete(app.id);
@@ -1065,6 +1083,7 @@ function tickDockMag(now) {
   const steps = Math.max(1, Math.ceil(dt * 240));
   const h = dt / steps;
   let anyMoving = false, anyActive = false;
+  let trackExtra = 0, scExtra = 0;
 
   for (const t of dockTiles()) {
     let cur = dockScales.get(t) ?? 1;
@@ -1087,6 +1106,9 @@ function tickDockMag(now) {
     } else {
       t.style.setProperty('--dock-s', cur.toFixed(4));
       anyActive = true;
+      const extra = (cur - 1) * (t.offsetWidth || 64);
+      if (t.parentElement === track) trackExtra += extra;
+      else if (t.parentElement === shortcutsTrack) scExtra += extra;
     }
 
     const hop = dockHops.get(t);
@@ -1110,6 +1132,9 @@ function tickDockMag(now) {
     }
   }
 
+  track.style.setProperty('--dock-extra', trackExtra > 0.2 ? `${trackExtra.toFixed(1)}px` : '0px');
+  shortcutsTrack.style.setProperty('--dock-extra', scExtra > 0.2 ? `${scExtra.toFixed(1)}px` : '0px');
+
   if (dockHoveredTile && tip.classList.contains('show')) positionTip(dockHoveredTile);
   if (anyMoving) {
     dockRaf = requestAnimationFrame(tickDockMag);
@@ -1130,8 +1155,11 @@ function resetDockMag(immediate = false) {
     if (dockRaf) { cancelAnimationFrame(dockRaf); dockRaf = 0; }
     dockLastT = 0;
     dockScales = new WeakMap();
+    dockHops = new WeakMap();
     dockRest = null;
-    for (const t of barRow.querySelectorAll('.tile')) t.style.removeProperty('--dock-s');
+    for (const t of barRow.querySelectorAll('.tile')) { t.style.removeProperty('--dock-s'); t.style.removeProperty('--dock-hop'); }
+    track.style.setProperty('--dock-extra', '0px');
+    shortcutsTrack.style.setProperty('--dock-extra', '0px');
     return;
   }
   startDockMag();
@@ -1282,6 +1310,7 @@ dock.addEventListener('drop', async (e) => {
     e.preventDefault();
     const t = dock.querySelector('.drop-before,.drop-after');
     const moved = findApp(dragId);
+    dragId = null; // redrawing removes the dragged tile, so its dragend never reaches the dock
     if (!moved) return;
     const srcList = listForItem(moved);
     if (t) {
@@ -1449,6 +1478,7 @@ dock.addEventListener('contextmenu', (e) => {
   const idx = list.indexOf(menuApp);
   menu.querySelector('[data-act="left"]').disabled = idx === 0;
   menu.querySelector('[data-act="right"]').disabled = idx === list.length - 1;
+  menu.querySelector('[data-act="refetch"]').disabled = !!menuApp.builtin;
   menu.querySelector('[data-act="toggle-kind"]').textContent = isShortcut(menuApp) ? 'Move to Apps' : 'Move to Shortcuts';
   menu.hidden = false;
   const { innerWidth: W, innerHeight: H } = window;
@@ -1553,13 +1583,14 @@ function openEditor(app = null) {
     url: app?.url || '',
     name: app?.name || '',
     nameTouched: !!app,
-    icon: app ? (app.icon?.kind === 'remote' ? { ...app.icon } : app.icon ? { ...app.icon, dataUrl: iconCache.get(app.id) } : null) : null,
+    icon: app ? (app.icon?.kind === 'remote' ? { ...app.icon } : app.icon ? { ...app.icon, dataUrl: app.builtin ? NOTES_ICON : iconCache.get(app.id) } : null) : null,
     busy: false,
   };
   f.title.textContent = app ? (isShortcut(app) ? 'Edit shortcut' : 'Edit app') : 'Add an app';
   f.save.textContent = app ? 'Save' : 'Add';
   f.remove.hidden = !app;
   f.url.value = draft.url;
+  f.url.disabled = f.opts.hidden = !!app?.builtin; // Notes: only its name can change
   f.name.value = draft.name;
   f.iconUrl.value = '';
   f.opts.open = false;
@@ -1580,6 +1611,7 @@ async function lookupSiteDraft(url, { nameTouched, onName, fetchIcon = true }) {
 }
 
 async function lookup() {
+  if (draft.app?.builtin) return;
   let url;
   try { url = normalizeUrl(f.url.value); } catch (e) { if (f.url.value.trim()) showError(e.message); return; }
   showError('');
@@ -1637,13 +1669,15 @@ f.remove.addEventListener('click', () => { if (draft.app) removeApp(draft.app); 
 $('#appForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   let url;
-  try { url = normalizeUrl(f.url.value); } catch (err) { showError(err.message); return; }
+  try { url = draft.app?.builtin ? draft.app.url : normalizeUrl(f.url.value); } catch (err) { showError(err.message); return; }
   if (draft.busy) return;
   const name = (f.name.value.trim() || draft.name || prettyName(url)).slice(0, 28);
-  const app = draft.app || { id: uid() };
+  const app = draft.app ? liveApp(draft.app) : { id: uid() };
   app.name = name;
   app.url = url;
-  if (draft.icon && (draft.icon.kind === 'remote' || draft.icon.dataUrl)) {
+  if (app.builtin) {
+    // keeps its own icon
+  } else if (draft.icon && (draft.icon.kind === 'remote' || draft.icon.dataUrl)) {
     await applyIcon(app, draft.icon);
   } else {
     app.icon = null; // found in the background after saving
@@ -2148,6 +2182,7 @@ const SETTINGS = [
           { value: 'editorial', label: 'Editorial' },
           { value: 'minimal', label: 'Minimal' },
           { value: 'mono', label: 'Mono' },
+          { value: 'glass', label: 'Liquid Glass' },
         ],
         get: () => state.settings.clockStyle || 'classic',
         set: (v) => { state.settings.clockStyle = v; lastMinute = ''; applyTypeStyle(); tick(); save(); },
@@ -2344,18 +2379,17 @@ const SETTINGS = [
     id: 'data',
     title: 'Backup',
     icon: ICON.data,
-    advanced: true,
-    summary: () => 'Save or restore your apps and settings',
+    summary: () => 'Export or import your apps, widgets and settings',
     items: [
       {
-        type: 'buttons', label: 'Backup file', hint: 'Apps, shortcuts and settings (not wallpapers)',
+        type: 'buttons', label: 'Backup file', hint: 'Transfer your apps, widgets, notes and settings to another Chrome profile (excludes custom wallpapers)',
         buttons: [
           { label: 'Export', onClick: exportBackup },
           { label: 'Import', file: true, accept: 'application/json', onFile: importBackup },
         ],
       },
       {
-        type: 'buttons', label: 'Start over', hint: 'Apps, shortcuts, widgets, notes, wallpapers and settings',
+        type: 'buttons', label: 'Start over', advanced: true, hint: 'Apps, shortcuts, widgets, notes, wallpapers and settings',
         buttons: [{ label: 'Reset everything', kind: 'danger-ghost', onClick: resetEverything }],
       },
     ],
@@ -2461,7 +2495,7 @@ async function resetEverything() {
     confirmLabel: 'Reset everything',
     danger: true,
   }))) return;
-  clearTimeout(saveTimer);
+  dropPendingSave();
   selfWrite = true;
   await store.clear();
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('gh:')) localStorage.removeItem(k); } catch { /* ignore */ }
@@ -2473,12 +2507,15 @@ async function importBackup(file) {
   try {
     const raw = JSON.parse(await file.text());
     const data = validateBackup(raw, store.isRestorableKey);
-    const existing = await store.getAll();
-    const stale = Object.keys(existing).filter((k) => store.isRestorableKey(k));
-    if (stale.length) await store.remove(stale);
+    dropPendingSave();
+    selfWrite = true;
+    // Write first, then remove what the backup doesn't have: a failed write must not lose what's here.
+    const stale = Object.keys(await store.getAll()).filter((k) => store.isRestorableKey(k) && !(k in data));
     await store.set(data);
+    if (stale.length) await store.remove(stale);
     location.reload();
   } catch {
+    selfWrite = false;
     uiAlert({ title: 'Can’t import this file', message: 'That file isn’t a backup from this new tab page. Choose a file made with Export.' });
   }
 }
@@ -2592,20 +2629,33 @@ function applyClockTop(v = currentClockTop()) {
   root.setProperty('--clock-top', (r.y + (v / 100) * r.h) + 'px');
   root.setProperty('--wall-h', r.h + 'px');
 }
-addEventListener('resize', () => applyClockTop());
+addEventListener('resize', () => {
+  applyClockTop();
+  if (document.body.dataset.clockStyle === 'glass' && !document.body.classList.contains('clock-mini')) {
+    const txt = clockEl.getAttribute('aria-label');
+    if (txt) renderLiquidClock(clockEl, txt);
+  }
+});
 const LIVE_WALL_BASE = `https://raw.githubusercontent.com/${REPO}/main/wallpapers/`;
 const wallBg = $('#wallBg'), wallVideo = $('#wallVideo'), wallFg = $('#wallFg');
 let shownWall = null;
 let wallUrls = [];
+let wallGhosts = [];
+let wallSeq = 0;
 
+// Listeners, not onload: when a newer picture takes over the element, both loads settle.
 const loadImg = (el, src) => new Promise((resolve) => {
-  el.onload = () => resolve(); el.onerror = () => resolve();
+  el.addEventListener('load', resolve, { once: true }); el.addEventListener('error', resolve, { once: true });
   el.src = src;
 });
 const loadVideo = (el, src) => new Promise((resolve) => {
   let done = false;
   const finish = () => { if (done) return; done = true; resolve(); };
-  el.onloadeddata = finish; el.onerror = finish;
+  el.onloadeddata = () => {
+    if (done) { applyClockTop(); readWallBrightness(); readWallPalette(); } // slower than the wait below
+    finish();
+  };
+  el.onerror = finish;
   setTimeout(finish, 1400);
   el.src = src;
   el.load?.();
@@ -2725,6 +2775,12 @@ function showClockFirst() {
   });
 }
 
+function takeClock() {
+  if (!clockPending) return;
+  clockPending = false;
+  loadClock(state);
+}
+
 // Same entrance as a new tab: the clock rises into its place for this picture.
 function replayClockEntrance() {
   const time = $('.time');
@@ -2734,7 +2790,7 @@ function replayClockEntrance() {
     time.classList.add('clock-hold');
     void time.offsetWidth;
   }
-  loadClock(state);
+  takeClock();
   tuneUnsavedWallClock();
   lastMinute = '';
   readWallBrightness();
@@ -2752,7 +2808,8 @@ function replayClockEntrance() {
 // onShow runs as soon as the new picture starts showing; the promise settles once the blend is done.
 // rise: wallpaper choice only. The clock keeps its old look until the crossfade, then rises in.
 async function applyWallpaper(onShow, { rise = false } = {}) {
-  let id = profile().wallpaper || 'builtin';
+  const want = wallKey(profile());
+  let id = want;
   let pick = BUILTINS[id] || BUILTINS.builtin, urls = [];
   let rec = null;
   let isVideo = false;
@@ -2763,17 +2820,22 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
         rec = w;
         isVideo = w.kind === 'video' || !!w.bg.type?.startsWith('video/');
         const bg = URL.createObjectURL(w.bg);
-        const fg = (!isVideo && w.fg) ? URL.createObjectURL(w.fg) : null;
+        const fg = w.fg ? URL.createObjectURL(w.fg) : null;
         urls = [bg, fg].filter(Boolean);
         pick = { bg, fg, isVideo };
       } else { id = 'builtin'; pick = BUILTINS.builtin; }
     } catch { id = 'builtin'; pick = BUILTINS.builtin; }
   }
+  if (want !== wallKey(profile())) { urls.forEach(URL.revokeObjectURL); return; } // another one was picked meanwhile
   currentWallRec = rec;
+  if (!rise || id === shownWall) takeClock();
   if (!rise) tuneUnsavedWallClock();
   if (id === shownWall) { urls.forEach(URL.revokeObjectURL); applyClockTop(); onShow?.(); return; }
   const first = shownWall === null;
   shownWall = id;
+  const seq = ++wallSeq;
+  const replaced = () => seq !== wallSeq; // a newer switch took over: it finishes the job
+  wallUrls.push(...urls);
   cancelPixelSwap();
   const usePixels = !first && !reducedMotion();
   // A copy of the old picture stays underneath while the new one swaps in via PixelSwap.
@@ -2784,14 +2846,21 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
     el.before(g);
     return g;
   });
+  wallGhosts.push(...ghosts);
   await Promise.all(ghosts.map((g) => g.decode().catch(() => {})));
+  if (replaced()) return;
   wallFg.classList.remove('ready');
   if (isVideo) {
     wallBg.classList.remove('ready');
-    wallFg.classList.add('none');
     wallVideo.classList.remove('ready');
     wallVideo.hidden = false;
-    await loadVideo(wallVideo, pick.bg);
+    wallFg.style.webkitMaskImage = wallFg.style.maskImage = '';
+    await Promise.all([
+      loadVideo(wallVideo, pick.bg),
+      pick.fg ? loadImg(wallFg, pick.fg) : Promise.resolve(),
+    ]);
+    if (replaced()) return;
+    wallFg.classList.toggle('none', !pick.fg);
   } else {
     wallVideo.pause?.();
     wallVideo.hidden = true;
@@ -2803,6 +2872,7 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
       loadImg(wallBg, pick.bg),
       fgSrc ? loadImg(wallFg, fgSrc) : Promise.resolve(),
     ]);
+    if (replaced()) return;
     wallFg.classList.toggle('none', !fgSrc);
   }
   if (!rise) {
@@ -2813,7 +2883,7 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
     onShow?.();
     showClockFirst(); // first load only: the clock appears now, in its place
   }
-  const incoming = isVideo ? [wallVideo] : [wallBg, !wallFg.classList.contains('none') ? wallFg : null].filter(Boolean);
+  const incoming = [isVideo ? wallVideo : wallBg, !wallFg.classList.contains('none') ? wallFg : null].filter(Boolean);
   if (usePixels && incoming.length) {
     if (rise) {
       replayClockEntrance();
@@ -2831,22 +2901,23 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
       randomness: 0.22,
       bounce: 0.28,
     });
-    ghosts.forEach((g) => g.remove());
   } else {
     requestAnimationFrame(() => {
+      if (replaced()) return;
       if (rise) {
         replayClockEntrance();
         save();
         onShow?.();
       }
-      if (isVideo) { wallVideo.classList.add('ready'); }
+      if (isVideo) { wallVideo.classList.add('ready'); if (!wallFg.classList.contains('none')) wallFg.classList.add('ready'); }
       else { wallBg.classList.add('ready'); wallFg.classList.add('ready'); }
-      ghosts.forEach((g) => g.classList.remove('ready'));
+      wallGhosts.forEach((g) => g.classList.remove('ready'));
     });
     await wait(first ? 0 : 1100);
-    ghosts.forEach((g) => g.remove());
   }
-  wallUrls.forEach(URL.revokeObjectURL);
+  if (replaced()) return;
+  wallGhosts.forEach((g) => g.remove()); wallGhosts = [];
+  wallUrls.filter((u) => !urls.includes(u)).forEach(URL.revokeObjectURL);
   wallUrls = urls;
 }
 
@@ -2855,8 +2926,10 @@ async function applyWallpaper(onShow, { rise = false } = {}) {
 function useWallpaper(id) {
   const p = profile();
   if ((p.wallpaper || 'builtin') === id) return;
-  stashClock(state);
+  if (!clockPending) stashClock(state);
+  clockPending = true;
   p.wallpaper = id;
+  save();
   applyWallpaper(null, { rise: true });
 }
 
@@ -2887,6 +2960,13 @@ async function renderWallGrid() {
       b.append(lv);
     }
     if (it.mine) {
+      const dp = document.createElement('span');
+      dp.className = 'wi-depth'; dp.title = 'Set depth effect';
+      dp.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M2 19.5 8.6 9.3a1 1 0 0 1 1.7 0l2.6 4 2-3a1 1 0 0 1 1.7 0l5.4 9.2z"/><circle cx="17.5" cy="5.5" r="2.2" fill="currentColor"/></svg>';
+      dp.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openEngine(it.id);
+      });
       const x = document.createElement('span');
       x.className = 'wi-x'; x.title = 'Delete';
       x.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -2904,7 +2984,7 @@ async function renderWallGrid() {
         renderWallGrid();
         renderLiveWalls();
       });
-      b.append(x);
+      b.append(dp, x);
     }
     b.addEventListener('click', () => {
       useWallpaper(it.id);
@@ -3162,8 +3242,9 @@ async function renderEngineRow() {
   box.innerHTML = '';
   const mk = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label; b.addEventListener('click', fn); box.append(b); return b; };
   if (installed) {
-    sub.textContent = `Turns your photo into a wallpaper with the clock behind the scene. Uses about ${MODEL_SIZE_MB} MB. Removing it keeps the wallpapers you’ve made.`;
-    mk('Open', 'primary sm', openEngine);
+    sub.textContent = `Turns your photo or live wallpaper into a 3D depth wallpaper with the clock behind the scene. Uses about ${MODEL_SIZE_MB} MB.`;
+    if (currentWallRec) mk(currentWallRec.fg ? 'Edit depth' : 'Add depth to current', 'primary sm', () => openEngine(currentWallRec.id));
+    mk('Open', currentWallRec ? 'ghost sm' : 'primary sm', () => openEngine());
     mk('Remove', 'ghost sm engine-remove', async () => {
       if (!(await uiConfirm({ title: 'Remove the 3D Wallpaper Engine?', message: `Frees about ${MODEL_SIZE_MB} MB. Wallpapers you’ve made stay, and you can download it again any time.`, confirmLabel: 'Remove', danger: true }))) return;
       await removeEngine();
@@ -3196,11 +3277,11 @@ async function renderEngineRow() {
 
 const engineOverlay = $('#engineOverlay');
 const engineFrame = $('#engineFrame');
-function openEngine() {
+function openEngine(id = '') {
   closeSettings();
   setDrawer(false);
   setBackgroundInert(true);
-  engineFrame.src = 'engine.html?overlay=1';
+  engineFrame.src = id ? `engine.html?overlay=1&id=${encodeURIComponent(id)}` : 'engine.html?overlay=1';
   engineOverlay.hidden = false;
   engineFrame.addEventListener('load', () => engineFrame.focus(), { once: true });
 }
@@ -3223,6 +3304,7 @@ window.addEventListener('message', (e) => {
         Object.assign(state.settings, look);
       }
       save();
+      if (id === shownWall) shownWall = null;
     }
     applyWallpaper();
     setTimeout(closeEngine, 700);
@@ -3272,17 +3354,19 @@ async function refreshWeather(force = false) {
   if (!force && fits && Date.now() - cached.at < WX_TTL) return;
   if (wxBusy) return;
   wxBusy = true;
+  const changed = () => state.settings.weatherUnit !== unit || state.settings.weatherLoc !== loc;
   try {
     const c = await weatherCoords();
     if (!c) { if (!fits) wxEl.hidden = true; return; }
     const now = await fetchCurrent(c.lat, c.lon, unit);
     const w = { ...now, unit, locKey, name: c.name, at: Date.now() };
     await store.set({ [WX_KEY]: w });
-    paintWeather(w);
+    if (!changed()) paintWeather(w);
   } catch {
     if (!fits) wxEl.hidden = true;        // offline: keep whatever we had
   } finally {
     wxBusy = false;
+    if (changed()) refreshWeather(); // the unit or place was switched while this was loading
   }
 }
 setInterval(() => refreshWeather(), WX_TTL);
@@ -3760,8 +3844,9 @@ async function boot() {
     if (Object.keys(changes).some((k) => k.startsWith('watch:') && k !== 'watch:netflix-art')) renderContinue();
     if (!changes.state || selfWrite) return;
     const fresh = (await store.get('state')).state;
-    if (!fresh) return;
+    if (!fresh) { dropPendingSave(); location.reload(); return; } // another tab reset everything: don't save the old state back
     state = normalize(fresh);
+    clockPending = false;
     applyTypeStyle();
     renderContinue();
     refreshWeather();

@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   dockMagnify: true,   // macOS-style dock magnification on hover
   showAdvanced: false,
   widgetsShown: true,      // top-right button shows / hides widgets
+  widgetsFree: true,       // widgets can move anywhere on the screen by default
   searchOn: true,          // search bar above the bar / Keep watching
   searchEngine: 'google',  // last service used in the search bar
   watchOn: true,           // Keep watching row; off gives widgets more room

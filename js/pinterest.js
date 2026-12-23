@@ -38,8 +38,10 @@ export function toFeed(input) {
   const [user, board] = parts;
   if (!user || !/^[\w.-]+$/.test(user) || ['pin', 'search', 'ideas', 'today', 'business'].includes(user.toLowerCase())) return null;
   if (board && !/^[\w%.-]+$/.test(board)) return null;
+  let boardName = board;
+  try { boardName = decodeURIComponent(board); } catch { /* a stray %: show it as typed */ }
   return board
-    ? { feed: `https://www.pinterest.com/${user}/${board}.rss`, label: `${user}/${decodeURIComponent(board)}` }
+    ? { feed: `https://www.pinterest.com/${user}/${board}.rss`, label: `${user}/${boardName}` }
     : { feed: `https://www.pinterest.com/${user}/feed.rss`, label: `@${user}` };
 }
 

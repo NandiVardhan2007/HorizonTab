@@ -62,9 +62,10 @@ body.night .night-shade { opacity: 1; }
   position: fixed; left: 0; right: 0; top: var(--clock-top, 14vh); z-index: 1;
   display: flex; flex-direction: column; align-items: center;
   pointer-events: none;
-  animation: rise 1.4s var(--ease) both;
+  animation: rise 1.4s var(--ease) backwards; /* not 'both': a held opacity cuts the glass clock off from the wallpaper and overrides the night dimming */
 }
-@keyframes rise { from { transform: translateY(9vh); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rise { from { transform: translateY(9vh); opacity: 0; } }
+@keyframes rise-glass { from { transform: translateY(9vh); } }
 /* the date line keeps the same height when the weather appears in it, so the clock below doesn't move */
 .date { min-height: 1.3em; }
 /* Wallpaper switches hide the clock for one frame so its new size and place aren't seen until the rise.
@@ -145,6 +146,50 @@ body[data-clock-style="mono"]:not(.clock-mini) .clock {
   font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
   font-weight: 600;
   letter-spacing: -.02em;
+}
+body[data-clock-style="glass"]:not(.clock-mini) .clock {
+  position: relative;
+  display: inline-grid; place-items: center;
+  font-family: Oswald, 'Bebas Neue', Impact, sans-serif;
+  font-weight: var(--clock-weight, 500);
+  letter-spacing: -.015em;
+  padding: .18em max(.08em, 72px);
+  margin: -.18em 0;
+  background: none !important;
+  -webkit-background-clip: border-box !important; background-clip: border-box !important;
+  color: transparent !important;
+  /* The lens bends what's behind it (backdrop-filter). A filter, mask or opacity on any parent leaves it
+     nothing to bend, so the shadow and the bottom fade sit on the layers inside instead. */
+  filter: none !important; -webkit-mask-image: none; mask-image: none;
+  --glass-fade: linear-gradient(to bottom, #000 calc(1.06em - var(--clock-fade, 0) * .82em), rgba(0,0,0,.12) 1.06em);
+}
+body.clock-fade-off[data-clock-style="glass"] .clock { --glass-fade: linear-gradient(#000, #000); }
+body[data-clock-style="glass"]:not(.clock-mini) .time { animation-name: rise-glass; }
+body.night[data-clock-style="glass"]:not(.clock-mini) .time { opacity: 1; }
+body.night .clock-glass-rim { opacity: .55; }
+.clock-sizer { visibility: hidden; pointer-events: none; }
+.clock-glass-lens {
+  position: absolute; inset: 0; pointer-events: none;
+  backdrop-filter: url(#liquidClockFilter) saturate(1.9) contrast(1.1) brightness(1.08);
+  -webkit-backdrop-filter: url(#liquidClockFilter) saturate(1.9) contrast(1.1) brightness(1.08);
+  mask: url(#clockGlassMask), var(--glass-fade);
+  mask-composite: intersect;
+}
+.clock-glass-rim {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; overflow: visible;
+  mask: var(--glass-fade);
+  filter: drop-shadow(0 14px 32px rgba(0, 10, 16, .32));
+}
+.clock-glass-fill { fill: url(#clockGlassFillGrad); }
+body.clock-tint[data-clock-style="glass"]:not(.clock-mini) .clock-glass-fill {
+  fill: color-mix(in srgb, var(--clock-fill) 22%, rgba(255, 255, 255, .08));
+}
+.clock-glass-stroke {
+  fill: none;
+  stroke: url(#clockGlassRimGrad);
+  stroke-width: 1.8px;
+  paint-order: stroke;
 }
 body.night .time { opacity: .55; transition: opacity .8s; }
 /* while switching modes the clock steps aside, then returns after the wallpaper */
@@ -268,21 +313,17 @@ body.night .dock:hover, body.night .dock:focus-within { opacity: 1; }
   scroll-behavior: smooth;
   scrollbar-width: none;
   /* Extra upward headroom inside the scrollport so Mac Dock magnification never clips vertically */
-  padding: calc(var(--tile) * .68 + 14px) 6px 8px;
-  margin: calc(var(--tile) * -.68 - 14px) -6px -8px;
+  padding: calc(var(--tile) * .68 + 14px) 10px 8px;
+  margin: calc(var(--tile) * -.68 - 14px) 0 -8px;
   min-width: 0;
   pointer-events: none;
 }
-.track {
-  /* Bar mode: show --count icons, scroll for the rest */
-  max-width: calc(var(--count) * var(--tile) + (var(--count) - 1) * var(--gap) + 12px);
-}
-.shortcuts-track {
-  max-width: calc(6 * var(--tile) + 5 * var(--gap) + 12px);
+.track, .shortcuts-track {
+  max-width: none;
 }
 .shortcuts-track:empty { display: none; }
 .track > *, .shortcuts-track > * { pointer-events: auto; }
-.dock.style-drawer .track { max-width: none; overflow: visible; padding-top: 8px; margin-top: -8px; pointer-events: auto; }
+.dock.style-drawer .track { max-width: none; pointer-events: auto; }
 .track::-webkit-scrollbar, .shortcuts-track::-webkit-scrollbar { display: none; }
 .dock.overflow-l .track { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 56px); mask-image: linear-gradient(to right, transparent 0, #000 56px); }
 .dock.overflow-r .track { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 56px); mask-image: linear-gradient(to left, transparent 0, #000 56px); }
@@ -883,12 +924,16 @@ body.night .continue:hover :is(.continue-label, .watch-card) { opacity: 1; }
   background: linear-gradient(transparent, rgba(0,0,0,.6));
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.wall-item .wi-x {
-  position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+.wall-item .wi-x, .wall-item .wi-depth {
+  position: absolute; top: 5px; width: 22px; height: 22px; border-radius: 50%;
   display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff;
-  opacity: 0; transition: opacity .15s;
+  opacity: 0; transition: opacity .15s, background .15s;
 }
-.wall-item:hover .wi-x, .wall-item:focus-visible .wi-x { opacity: 1; }
+.wall-item .wi-x { right: 5px; }
+.wall-item .wi-depth { right: 31px; }
+.wall-item:hover .wi-x, .wall-item:focus-visible .wi-x,
+.wall-item:hover .wi-depth, .wall-item:focus-visible .wi-depth { opacity: 1; }
+.wall-item .wi-depth:hover { background: rgba(0,0,0,.85); }
 .wall-add {
   display: grid; place-items: center; align-content: center; gap: 4px;
   color: rgba(255,255,255,.8); font-size: 11.5px; font-weight: 600;
@@ -1135,7 +1180,7 @@ dialog.settings.show-adv .s-custom.adv, dialog.settings.show-adv .s-group.adv, d
 }
 
 /* segmented control — same language as the mode pills */
-.s-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: rgba(255,255,255,.07); flex: none; }
+.s-seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: 14px; background: rgba(255,255,255,.07); flex: none; max-width: 100%; }
 .s-seg button {
   border: 0; background: none; cursor: pointer; color: rgba(255,255,255,.72);
   padding: 5px 12px; border-radius: 999px; font: 600 12.5px Inter, system-ui, sans-serif;
@@ -1531,7 +1576,7 @@ body.resizing-widget * { cursor: nwse-resize !important; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
   opacity: 0; transition: opacity .28s ease;
 }
-.widget-layer.moving .w-zone { opacity: 1; }
+.widget-layer.moving .w-zone { opacity: 0; }
 /* Grid mode: the cells stay invisible, and show only around the pointer while a widget moves. */
 .widget-layer.grid-mode .w-zone { display: none; }
 .w-grid {
@@ -2807,7 +2852,7 @@ dialog.w-connect::backdrop { background: rgba(0, 8, 10, .3); }
 .lcp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--u) * 3); }
 .lcp-head { min-width: 0; }
 .lcp-label { display: flex; align-items: center; gap: calc(var(--u) * 1.5); font-size: calc(var(--u) * 4.2); font-weight: 700; color: var(--lc-orange); line-height: 1.15; }
-.lc-mark { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); display: grid; place-items: center; flex: none; }
+.lc-mark { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); display: grid; place-items: center; flex: none; color: var(--lc-text); }
 .lc-mark svg { width: 100%; height: 100%; }
 .lcp-score { display: flex; align-items: baseline; gap: calc(var(--u) * .8); margin-top: calc(var(--u) * .6); }
 .lcp-total { font-size: calc(var(--u) * 10.2); font-weight: 800; letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; }

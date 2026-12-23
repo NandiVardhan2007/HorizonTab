@@ -150,6 +150,7 @@ Horizon Tab has no backend. It doesn't collect analytics, doesn't use cookies an
 | --- | --- |
 | `storage`, `unlimitedStorage` | Save your settings, notes and wallpapers locally |
 | `favicon` | Show site icons for your apps |
+| `alarms`, `notifications` | Tell you when a Pomodoro session ends while you're in another tab |
 | `geolocation` | Local weather, only if you allow it (you can type a city instead) |
 | `identity` | Sign in to Pinterest for the Pinterest widget |
 | Access to all sites | Find app icons from any site you add, and read watch progress on streaming sites |

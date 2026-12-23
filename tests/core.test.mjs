@@ -12,6 +12,7 @@ import { score } from '../js/search.js';
 import { stripTop } from '../js/updater.js';
 import { coverRect } from '../js/clock-scene.js';
 import { jiraJql } from '../js/team-widgets.js';
+import { pomoAlarms } from '../js/background.js';
 
 function buildZip(entries) {
   const localParts = [];
@@ -113,6 +114,24 @@ test('store key classification excludes credentials and caches from backups', ()
   assert.equal(isRestorableKey('notes'), true);
   assert.equal(isRestorableKey('icon:abc'), true);
   assert.equal(isRestorableKey('cache:gh:octocat'), false);
+  assert.equal(isDeviceOnlyKey('wx:coords'), true); // your location
+});
+
+test('parseIcs: old daily series, moved and cancelled occurrences, last day of month', () => {
+  const ev = (...rows) => ['BEGIN:VEVENT', ...rows, 'END:VEVENT'];
+  const ics = [
+    ...ev('UID:old', 'DTSTART:20200101T090000', 'SUMMARY:Daily', 'RRULE:FREQ=DAILY'),
+    ...ev('UID:wk', 'DTSTART:20261207T100000', 'SUMMARY:Weekly', 'RRULE:FREQ=WEEKLY;COUNT=2'),
+    ...ev('UID:wk', 'RECURRENCE-ID:20261214T100000', 'DTSTART:20261215T150000', 'SUMMARY:Weekly'),
+    ...ev('UID:off', 'DTSTART:20261208T100000', 'SUMMARY:Off', 'STATUS:CANCELLED'),
+    ...ev('UID:rent', 'DTSTART:20261130T100000', 'SUMMARY:Rent', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1'),
+  ].join('\r\n');
+  const events = parseIcs(ics, { from: new Date(2026, 11, 1), to: new Date(2026, 11, 31, 23) });
+  const days = (t) => events.filter((e) => e.title === t).map((e) => e.start.getDate()).sort((a, b) => a - b);
+  assert.equal(days('Daily').length, 31);
+  assert.deepEqual(days('Weekly'), [7, 15]);
+  assert.deepEqual(days('Off'), []);
+  assert.deepEqual(days('Rent'), [31]);
 });
 
 test('parseIcs handles single, escaped, and recurring RRULE/EXDATE events', () => {
@@ -221,4 +240,22 @@ test('parseSubmissionDays aggregates UTC day counts from LeetCode calendar JSON'
   const map = parseSubmissionDays('{"1704067200":2,"1704070800":3,"1704153600":1}');
   assert.equal(map.get('2024-01-01'), 5);
   assert.equal(map.get('2024-01-02'), 1);
+});
+
+test('toFeed survives a stray % in a board link', () => {
+  assert.equal(toFeed('someone/100%')?.label, 'someone/100%');
+});
+
+test('pomoAlarms: one alarm per running timer, gone once paused or finished', () => {
+  const pomo = (id, run, data = {}) => ({ id, type: 'pomodoro', data: { ...data, run } });
+  const state = { profiles: [
+    { widgets: [pomo('a', { running: true, endsAt: 500, phase: 'focus' }), pomo('b', { running: false, endsAt: 500, phase: 'focus' }), { id: 'c', type: 'todo', data: {} }] },
+    { widgets: [pomo('d', { running: true, endsAt: 900, phase: 'short' }, { chime: false })] },
+    {},
+  ] };
+  assert.deepEqual([...pomoAlarms(state)], [
+    ['pomo:a:500', { at: 500, phase: 'focus', silent: false }],
+    ['pomo:d:900', { at: 900, phase: 'short', silent: true }],
+  ]);
+  assert.equal(pomoAlarms(undefined).size, 0);
 });

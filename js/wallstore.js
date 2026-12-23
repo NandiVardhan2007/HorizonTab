@@ -17,7 +17,7 @@ function db() {
         if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onerror = () => { dbPromise = null; reject(req.error); }; // let the next call try again
     });
   }
   return dbPromise;
@@ -28,8 +28,8 @@ function tx(mode, fn) {
     const t = d.transaction(STORE, mode);
     const s = t.objectStore(STORE);
     const out = fn(s);
-    t.oncomplete = () => resolve(out?.result ?? out);
-    t.onerror = () => reject(t.error);
+    t.oncomplete = () => resolve(out instanceof IDBRequest ? out.result : out);
+    t.onabort = t.onerror = () => reject(t.error); // a full disk aborts without an error event
   }));
 }
 

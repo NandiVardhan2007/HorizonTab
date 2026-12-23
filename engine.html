@@ -15,7 +15,7 @@
       </span>
       <div>
         <h1>3D Wallpaper Engine</h1>
-        <p>Turn any photo into a wallpaper with the clock tucked behind the scene. Everything runs on this computer.</p>
+        <p>Turn any photo or live video into a wallpaper with the clock tucked behind the scene. Everything runs on this computer.</p>
       </div>
     </div>
     <a class="btn ghost" href="newtab.html" id="closeBtn">Back to new tab</a>
@@ -25,6 +25,7 @@
     <section class="stage-wrap">
       <div class="stage" id="stage">
         <canvas id="bgCanvas"></canvas>
+        <video id="bgVideo" autoplay loop muted playsinline hidden></video>
         <div class="stage-time" id="stageTime">
           <div class="stage-date" id="stageDate"></div>
           <div class="stage-clock" id="stageClock">8:47</div>
@@ -34,9 +35,9 @@
 
         <!-- Empty / status overlays -->
         <label class="drop" id="drop" hidden>
-          <input type="file" id="fileInput" accept="image/*" hidden>
+          <input type="file" id="fileInput" accept="image/*,video/mp4,video/webm,video/ogg" hidden>
           <svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <strong>Choose a photo</strong>
+          <strong>Choose a photo or video</strong>
           <span>or drop it here · landscapes with open sky work best</span>
         </label>
         <div class="fail" id="fail" hidden>

@@ -12,7 +12,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 // The Notes app's own icon: a glossy notepad with a golden top (assets/notes-icon.svg).
 export const NOTES_ICON = new URL('../assets/notes-icon.svg', import.meta.url).href;
 
-let panel, data = { list: [], current: null }, loaded = false, saveT;
+let panel, data = { list: [], current: null }, loaded = false, saveT, hideT;
 
 async function load() {
   if (loaded) return;
@@ -22,10 +22,11 @@ async function load() {
 }
 function persist(now = false) {
   clearTimeout(saveT);
-  const go = () => store.set({ [KEY]: data });
+  const go = () => { saveT = null; return store.set({ [KEY]: data }); };
   if (now) return go();
   saveT = setTimeout(go, 350);
 }
+if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (saveT) persist(true); }); // closing the tab right after typing
 export { titleOf, snippetOf, when };
 
 /** Notes for the widget: starred first, then the newest. */
@@ -154,7 +155,7 @@ async function removeNote(n) {
     await li.animate([{ opacity: 1, height: li.offsetHeight + 'px', transform: 'none' }, { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px', transform: 'translateX(-24px)' }],
       { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
   }
-  data.list = data.list.filter((x) => x !== n);
+  data.list = data.list.filter((x) => x.id !== n.id); // by id: another tab may have reloaded the list meanwhile
   if (data.current === n.id) data.current = data.list[0]?.id || null;
   persist(true);
   glide(() => draw());
@@ -224,7 +225,8 @@ function draw() {
 export async function openNotes(id = null, { create: makeNew = false } = {}) {
   await load();
   if (!panel) build();
-  const wasOpen = !panel.hidden;
+  clearTimeout(hideT);
+  const wasOpen = !panel.hidden && panel.classList.contains('in');
   if (id && data.list.some((n) => n.id === id)) { dropBlank(id); data.current = id; }
   if (makeNew || !data.list.length) create(); // nothing yet: start a note so you can just type
   else draw();
@@ -245,7 +247,7 @@ export function close() {
   if (dropBlank()) { data.current = data.list[0]?.id || null; }
   persist(true);
   panel.classList.remove('in');
-  setTimeout(() => { panel.hidden = true; }, 260);
+  hideT = setTimeout(() => { panel.hidden = true; }, 260);
 }
 
 // Another tab changed the notes: pick it up next time (or now, if open and not typing).

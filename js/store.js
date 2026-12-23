@@ -45,8 +45,8 @@ export function onChange(fn) {
   }
 }
 
-// Keys that stay on this device (credentials, personal feeds, ephemeral caches).
-const LOCAL_ONLY_PREFIX = /^(secret|cache|pinterest|gitlab|jira|gacc|upd):/;
+// Keys that stay on this device (credentials, personal feeds, your location, ephemeral caches).
+const LOCAL_ONLY_PREFIX = /^(secret|cache|pinterest|gitlab|jira|gacc|upd|wx):/;
 const LOCAL_ONLY_EXACT = new Set(['popicons']);
 export const isDeviceOnlyKey = (key) => LOCAL_ONLY_EXACT.has(key) || LOCAL_ONLY_PREFIX.test(key);
 export const isRestorableKey = (key) => key === 'state' || key === 'notes' || (key.includes(':') && !isDeviceOnlyKey(key));

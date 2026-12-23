@@ -17,8 +17,8 @@ const I = {
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l4 4v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3.5v4M16 3.5v4"/></svg>',
   agenda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M12 13v4M10 15h4"/></svg>',
-  gh: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="4" height="4" rx="1.2" opacity=".35"/><rect x="10" y="4" width="4" height="4" rx="1.2"/><rect x="17" y="4" width="4" height="4" rx="1.2" opacity=".6"/><rect x="3" y="10" width="4" height="4" rx="1.2"/><rect x="10" y="10" width="4" height="4" rx="1.2" opacity=".35"/><rect x="17" y="10" width="4" height="4" rx="1.2"/><rect x="3" y="16" width="4" height="4" rx="1.2" opacity=".6"/><rect x="10" y="16" width="4" height="4" rx="1.2"/><rect x="17" y="16" width="4" height="4" rx="1.2" opacity=".35"/></svg>',
-  lc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 7 12l7.5 7.5"/><path d="M11 12h8.5" stroke="#ffa116"/><path d="M14.5 19.5a7.5 7.5 0 0 0 5.3-2.2M14.5 4.5a7.5 7.5 0 0 1 5.3 2.2"/></svg>',
+  gh: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>',
+  lc: '<svg viewBox="0 0 24 24" fill="none"><path d="M13.483 2.254a1.25 1.25 0 0 1 0 1.768l-6.715 6.715a1.78 1.78 0 0 0 0 2.526l6.715 6.715a1.25 1.25 0 1 1-1.768 1.768l-6.715-6.715a4.28 4.28 0 0 1 0-6.062l6.715-6.715a1.25 1.25 0 0 1 1.768 0Z" fill="currentColor"/><path d="M17.25 15.83a1.25 1.25 0 0 1 1.768 0 1.25 1.25 0 0 1 0 1.768l-1.586 1.586a4.28 4.28 0 0 1-6.062 0l-1.586-1.586a1.25 1.25 0 1 1 1.768-1.768l1.586 1.586a1.78 1.78 0 0 0 2.526 0l1.586-1.586ZM17.25 8.17a1.25 1.25 0 0 0 1.768 0 1.25 1.25 0 0 0 0-1.768l-1.586-1.586a4.28 4.28 0 0 0-6.062 0l-1.586 1.586a1.25 1.25 0 1 0 1.768 1.768l1.586-1.586a1.78 1.78 0 0 1 2.526 0l1.586 1.586Z" fill="#ffa116"/><path d="M10.5 12h9.25" stroke="#ffa116" stroke-width="2.4" stroke-linecap="round"/></svg>',
   lcDaily: '<svg viewBox="0 0 24 24" fill="none"><path d="M12.6 2.3c.4 2.7-1.2 4.3-2.5 5.7-1.2 1.3-2.6 2.7-2.6 5.1 0 3 2.2 5.4 5 5.4 3.1 0 5.5-2.5 5.5-5.8 0-3.4-2.1-6.2-5.4-10.4Z" fill="#ff8a1e"/><path d="M13.5 10.6 10.7 13.4l2.8 2.8" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   wx: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><path d="M8 3.5v1.2M3.2 9H4.4M4.6 5.2l.8.8"/><path d="M7 18.5h10.2a3.6 3.6 0 0 0 .4-7.18 5.2 5.2 0 0 0-10 .9A3.1 3.1 0 0 0 7 18.5z"/></svg>',
 };
@@ -78,6 +78,8 @@ function parseWhen(meta, value) {
   if (tz) { try { return { date: inZone(y, mo, day, +m[4], +m[5], tz), allDay: false }; } catch { /* fall through */ } }
   return { date: new Date(y, mo, day, +m[4] || 0, +m[5] || 0), allDay: false };
 }
+// Occurrences are counted from the first one, so this must reach today for old daily events (~50 years).
+const MAX_STEPS = 20000;
 const WDAY = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
 function expandRrule(ev, rruleStr, exdates, winStart, winEnd) {
@@ -113,7 +115,7 @@ function expandRrule(ev, rruleStr, exdates, winStart, winEnd) {
   if (freq === 'WEEKLY' && byDays?.length) {
     const dowSet = new Set(byDays.map((b) => b.dow));
     const weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate() - base.getDay(), base.getHours(), base.getMinutes(), base.getSeconds());
-    for (let w = 0; w < 500; w++) {
+    for (let w = 0; w < MAX_STEPS; w++) {
       const ws = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + w * 7 * interval, base.getHours(), base.getMinutes(), base.getSeconds());
       if (ws > hardEnd || emitted >= count) break;
       for (let d = 0; d < 7; d++) {
@@ -125,7 +127,7 @@ function expandRrule(ev, rruleStr, exdates, winStart, winEnd) {
     return out;
   }
 
-  for (let n = 0; n < 500; n++) {
+  for (let n = 0; n < MAX_STEPS; n++) {
     let cand;
     if (freq === 'DAILY') {
       cand = new Date(base.getFullYear(), base.getMonth(), base.getDate() + n * interval, base.getHours(), base.getMinutes(), base.getSeconds());
@@ -147,7 +149,7 @@ function expandRrule(ev, rruleStr, exdates, winStart, winEnd) {
         if (cand.getMonth() !== first.getMonth()) continue;
       } else {
         const day = parts.BYMONTHDAY ? parseInt(parts.BYMONTHDAY, 10) : base.getDate();
-        cand = new Date(base.getFullYear(), targetMonth, day, base.getHours(), base.getMinutes(), base.getSeconds());
+        cand = new Date(base.getFullYear(), targetMonth + (day < 0 ? 1 : 0), day < 0 ? day + 1 : day, base.getHours(), base.getMinutes(), base.getSeconds());
         if (cand.getMonth() !== ((targetMonth % 12) + 12) % 12) continue; // skip e.g. Feb 30
       }
     } else {
@@ -175,8 +177,19 @@ export function parseIcs(text, { from, to } = {}) {
   const winStart = from || new Date(now.getFullYear(), now.getMonth(), now.getDate() - 14);
   const winEnd = to || new Date(now.getFullYear(), now.getMonth(), now.getDate() + 90);
   const clean = (s) => s.replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\');
+  const fieldOf = (rows, name) => rows.find((r) => r === name || r.startsWith(name + ';') || r.startsWith(name + ':'));
+  // One occurrence of a repeating event that was moved or edited comes as its own event:
+  // leave its original time out of the series.
+  const moved = new Map(); // UID -> original start dates
+  for (const rows of events) {
+    const rec = fieldOf(rows, 'RECURRENCE-ID');
+    const at = rec && parseWhen(rec.slice(0, rec.indexOf(':')), rec.slice(rec.indexOf(':') + 1))?.date;
+    const uid = fieldOf(rows, 'UID');
+    if (at && uid) moved.set(uid, [...(moved.get(uid) || []), at]);
+  }
   return events.flatMap((rows) => {
-    const field = (name) => rows.find((r) => r === name || r.startsWith(name + ';') || r.startsWith(name + ':'));
+    const field = (name) => fieldOf(rows, name);
+    if (/:CANCELLED$/i.test(field('STATUS') || '')) return [];
     const read = (name) => {
       const row = field(name);
       if (!row) return null;
@@ -201,7 +214,8 @@ export function parseIcs(text, { from, to } = {}) {
         const i = r.indexOf(':');
         const meta = r.slice(0, i);
         return r.slice(i + 1).split(',').map((v) => parseWhen(meta, v.trim())?.date).filter(Boolean);
-      });
+      })
+      .concat(moved.get(field('UID')) || []);
     return expandRrule(base, rrule, exdates, winStart, winEnd);
   });
 }
@@ -549,7 +563,7 @@ export const extraWidgets = {
       { label: 'Edge line', title: 'A line around the edge that fills as time passes', get: () => w.data.ring !== false, set: (v) => { w.data.ring = v; } },
       { label: 'Dots', title: 'Finished focus sessions in this round', get: () => w.data.showDots !== false, set: (v) => { w.data.showDots = v; } },
       { label: 'Focus task', title: 'A line for what you are working on (bigger sizes)', get: () => w.data.showTask !== false, set: (v) => { w.data.showTask = v; } },
-      { label: 'Chime', get: () => w.data.chime !== false, set: (v) => { w.data.chime = v; } },
+      { label: 'Chime', title: 'Sound when a session ends, also for the notification you get in other tabs', get: () => w.data.chime !== false, set: (v) => { w.data.chime = v; } },
     ],
     settings: (w) => {
       const d = w.data;
@@ -687,13 +701,11 @@ export const extraWidgets = {
       text.placeholder = ideas[(w.id.charCodeAt(w.id.length - 1) || 0) % ideas.length];
       text.value = d.text;
       const paintDate = () => { date.textContent = new Date(d.at || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
-      let t;
       text.addEventListener('input', () => {
         d.text = text.value;
         d.at = Date.now();
         paintDate();
-        clearTimeout(t);
-        t = setTimeout(() => api.save(), 400);
+        api.save();
       });
       paintDate();
     },

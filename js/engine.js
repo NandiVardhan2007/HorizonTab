@@ -3,7 +3,7 @@ import { note } from './quiet-errors.js'; // first: keeps handled failures off c
 import * as ort from '../vendor/ort/ort.wasm.min.mjs';
 import * as store from './store.js';
 import {
-  engineInstalled, downloadEngine, loadModelBytes, putWallpaper, removeEngine, MODEL_SIZE_MB,
+  engineInstalled, downloadEngine, loadModelBytes, getWallpaper, putWallpaper, removeEngine, MODEL_SIZE_MB,
 } from './wallstore.js';
 import { pictureColors, clockFillFor } from './palette.js';
 import { coverRect, renderClockSwatches } from './clock-scene.js';
@@ -14,12 +14,15 @@ ort.env.wasm.numThreads = 1; // extension pages aren't cross-origin isolated, so
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
-const bgC = $('#bgCanvas'), fgC = $('#fgCanvas'), curC = $('#cursorCanvas');
+const bgC = $('#bgCanvas'), bgV = $('#bgVideo'), fgC = $('#fgCanvas'), curC = $('#cursorCanvas');
 const EDIT_W = 1024;         // resolution of the touch-up layer
 const MAX_SAVE = 3840;       // longest side saved
 
 let session = null;
-let img = null;              // the photo
+let img = null;              // the photo (or representative frame for a live video)
+let videoBlob = null;        // when editing/creating a live video wallpaper
+let videoUrl = '';
+let editingRec = null;       // existing wallpaper record when adding/editing depth on an installed one
 let depthC = null;           // grayscale depth canvas (white = near)
 let editsC = null;           // touch-ups: red = add to front, green = send back
 let small = null;            // { w, h, data } photo pixels at preview size
@@ -32,7 +35,9 @@ let clockColor = 'default', clockCustom = '#ffb36b', palette = [];
 /* ---------------- setup ---------------- */
 
 // Opened as an overlay on the new tab: talk to the parent instead of navigating.
-const OVERLAY = new URLSearchParams(location.search).has('overlay') && window.parent !== window;
+const params = new URLSearchParams(location.search);
+const OVERLAY = params.has('overlay') && window.parent !== window;
+const EDIT_ID = params.get('id') || '';
 const tellParent = (msg) => { if (OVERLAY) window.parent.postMessage(typeof msg === 'string' ? { type: msg } : msg, location.origin); };
 if (OVERLAY) {
   document.body.classList.add('overlay');
@@ -71,7 +76,14 @@ async function showStart() {
   $('#editPanel').hidden = !img;
   $('#tipsCard').hidden = !installed || !!img;
   stage.classList.toggle('has-img', !!img);
-  if (!installed) $('#stageHint').textContent = 'Download the engine to start.';
+  if (!installed) {
+    $('#stageHint').textContent = 'Download the engine to start.';
+    return;
+  }
+  if (EDIT_ID && !img && !editingRec) {
+    const rec = await getWallpaper(EDIT_ID).catch(() => null);
+    if (rec?.bg) await openRecord(rec);
+  }
 }
 
 /* ---------------- download ---------------- */
@@ -95,15 +107,29 @@ $('#dlBtn').addEventListener('click', async () => {
   }
 });
 
-/* ---------------- choosing a photo ---------------- */
+/* ---------------- choosing a photo or video ---------------- */
 
-$('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openPhoto(f); });
+function openMediaFile(f) {
+  if (!f) return;
+  editingRec = null;
+  if (f.type?.startsWith('video/')) openVideo(f);
+  else openPhoto(f);
+}
+
+async function openRecord(rec) {
+  editingRec = rec;
+  const isVid = rec.kind === 'video' || !!rec.bg?.type?.startsWith('video/');
+  if (isVid) await openVideo(rec.bg, rec.name, rec);
+  else await openPhoto(rec.bg, rec.name, rec);
+}
+
+$('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; openMediaFile(f); });
 for (const ev of ['dragenter', 'dragover']) stage.addEventListener(ev, (e) => { e.preventDefault(); $('#drop').classList.add('over'); });
 for (const ev of ['dragleave', 'drop']) stage.addEventListener(ev, () => $('#drop').classList.remove('over'));
 stage.addEventListener('drop', (e) => {
   e.preventDefault();
-  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
-  if (f && $('#installCard').hidden) openPhoto(f); // only once the engine is installed
+  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/') || x.type.startsWith('video/'));
+  if (f && $('#installCard').hidden) openMediaFile(f); // only once the engine is installed
 });
 $('#newPhoto').addEventListener('click', () => $('#fileInput').click());
 
@@ -114,7 +140,67 @@ function busy(on, title, sub) {
 }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-async function openPhoto(file) {
+function clearVideoBg() {
+  videoBlob = null;
+  if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = ''; }
+  if (bgV) { bgV.pause?.(); bgV.hidden = true; bgV.removeAttribute('src'); }
+  bgC.hidden = false;
+}
+
+async function captureVideoFrame(blob) {
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  try {
+    await new Promise((resolve, reject) => {
+      v.onloadeddata = () => resolve();
+      v.onerror = () => reject(new Error('decode'));
+      v.src = url;
+      v.load();
+    });
+    if (v.duration > 0.6) {
+      await new Promise((resolve) => {
+        const done = () => resolve();
+        v.onseeked = done;
+        setTimeout(done, 450);
+        v.currentTime = Math.min(1.0, v.duration * 0.15);
+      });
+    }
+    const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
+    const c = document.createElement('canvas');
+    c.width = vw; c.height = vh;
+    c.getContext('2d').drawImage(v, 0, 0, vw, vh);
+    const frameBlob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+    if (!frameBlob) throw new Error('decode');
+    return await decode(frameBlob);
+  } finally {
+    v.removeAttribute('src');
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function openVideo(file, customName = '', rec = null) {
+  $('#drop').hidden = true;
+  busy(true, 'Loading video…', 'Reading a frame for depth estimation.');
+  let frame;
+  try {
+    frame = await captureVideoFrame(file);
+  } catch {
+    busy(false);
+    showFailure(new Error('That file couldn’t be opened as a video.'));
+    return;
+  }
+  clearVideoBg();
+  videoBlob = file;
+  videoUrl = URL.createObjectURL(file);
+  bgV.src = videoUrl;
+  bgV.hidden = false;
+  bgV.play?.().catch(() => {});
+  bgC.hidden = true;
+  await runDepthOnImage(frame, customName || file.name, rec);
+}
+
+async function openPhoto(file, customName = '', rec = null) {
   let photo;
   try {
     photo = await decode(file);
@@ -122,10 +208,15 @@ async function openPhoto(file) {
     showFailure(new Error('That file couldn’t be opened as an image.'));
     return;
   }
+  clearVideoBg();
+  await runDepthOnImage(photo, customName || file.name, rec);
+}
+
+async function runDepthOnImage(photo, rawName = '', rec = null) {
   img = photo;
   $('#drop').hidden = true;
   $('#savedMsg').hidden = true;
-  $('#wpName').value = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 32);
+  $('#wpName').value = (rawName || 'My wallpaper').replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 32);
   busy(true, 'Finding depth…', 'This takes a few seconds and the page may pause briefly.');
   await nextFrame();
   $('#fail').hidden = true;
@@ -143,10 +234,11 @@ async function openPhoto(file) {
     softness = 0.2;
     $('#depth').value = Math.round((1 - threshold) * 100);
     $('#soft').value = 20;
-    $('#clockTop').value = 14;
+    $('#clockTop').value = rec?.clockTop ?? 14;
+    if (rec?.clockFade != null) $('#clockFade').value = rec.clockFade;
     palette = pictureColors(img);
     renderColors();
-    for (const id of ['depth', 'soft', 'clockTop', 'brushSize']) { paintRange($('#' + id)); }
+    for (const id of ['depth', 'soft', 'clockTop', 'clockFade', 'brushSize']) { paintRange($('#' + id)); }
     syncOutputs();
     $('#editPanel').hidden = false;
     $('#tipsCard').hidden = true;
@@ -156,6 +248,7 @@ async function openPhoto(file) {
   } catch (e) {
     note('engine: photo failed', e); // shown on the page by showFailure
     img = null;
+    clearVideoBg();
     stage.classList.remove('has-img');
     showFailure(e);
   } finally {
@@ -366,10 +459,12 @@ function draw() {
   placeClock();
   const { W, H } = sizeCanvases();
   const r = coverRect(img.naturalWidth, img.naturalHeight, W, H);
-  const bg = bgC.getContext('2d');
-  bg.imageSmoothingQuality = 'high';
-  bg.clearRect(0, 0, W, H);
-  bg.drawImage(img, r.x, r.y, r.w, r.h);
+  if (!videoBlob) {
+    const bg = bgC.getContext('2d');
+    bg.imageSmoothingQuality = 'high';
+    bg.clearRect(0, 0, W, H);
+    bg.drawImage(img, r.x, r.y, r.w, r.h);
+  }
 
   const tmp = document.createElement('canvas');
   tmp.width = small.w; tmp.height = small.h;
@@ -509,7 +604,7 @@ $('#saveBtn').addEventListener('click', async () => {
     const fg = full.getContext('2d', { willReadFrequently: true });
     fg.imageSmoothingQuality = 'high';
     fg.drawImage(img, 0, 0, W, H);
-    const bgBlob = await toBlob(full, 'image/jpeg', 0.9);
+    const bgBlob = videoBlob || await toBlob(full, 'image/jpeg', 0.9);
 
     const im = fg.getImageData(0, 0, W, H);
     applyAlpha(im.data, W, H, false);
@@ -522,13 +617,15 @@ $('#saveBtn').addEventListener('click', async () => {
     const tg = t.getContext('2d');
     tg.imageSmoothingQuality = 'high';
     tg.drawImage(img, 0, 0, tw, th);
-    const thumb = await toBlob(t, 'image/jpeg', 0.82);
+    const thumb = editingRec?.thumb || await toBlob(t, 'image/jpeg', 0.82);
 
-    const id = 'wp_' + Date.now().toString(36);
+    const id = editingRec?.id || ('wp_' + Date.now().toString(36));
     await putWallpaper({
       id,
-      name: $('#wpName').value.trim() || 'My wallpaper',
-      createdAt: Date.now(),
+      name: $('#wpName').value.trim() || editingRec?.name || 'My wallpaper',
+      createdAt: editingRec?.createdAt || Date.now(),
+      ...(videoBlob ? { kind: 'video' } : editingRec?.kind ? { kind: editingRec.kind } : {}),
+      ...(editingRec?.sourceId ? { sourceId: editingRec.sourceId } : {}),
       bg: bgBlob, fg: fgBlob, thumb,
       clockTop: +$('#clockTop').value,
       clockFade: +$('#clockFade').value, // brought back when you pick this wallpaper again
