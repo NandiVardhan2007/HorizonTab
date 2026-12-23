@@ -15,7 +15,7 @@ All of the following stay strictly on your device in Chrome's extension storage 
 ## Optional Network Requests
 Horizon Tab only makes network requests for features you actively use:
 - **App & shortcut icons:** Fetches site metadata/icons from websites you add, Apple's public iTunes Search API, Google's favicon service, or Brandfetch (only if you enter your own Brandfetch client ID).
-- **Weather:** Fetches forecasts and city search results from [Open-Meteo](https://open-meteo.com/). If you grant browser geolocation, only coordinates are sent to Open-Meteo to look up local weather.
+- **Weather:** Fetches forecasts and city search results from [Open-Meteo](https://open-meteo.com/). If you grant browser geolocation, only coordinates are sent to Open-Meteo to look up local weather. The last coordinates stay on your computer and are excluded from exported backups.
 - **3D Wallpaper Engine:** Downloads the quantized Depth Anything V2 Small ONNX model (~27 MB) from Hugging Face only when you click Download. All image depth processing runs locally on your computer; your photos never leave your device.
 - **Widgets you connect:** Fetches data directly from the services you configure (GitHub, LeetCode, Google Calendar ICS feeds, GitLab, Jira, Pinterest) using your browser or tokens you provide. Credentials and tokens stay on your computer and are excluded from exported backups.
 - **Gmail accounts widget:** Reads Gmail's inbox Atom feed (`mail.google.com/mail/u/N/feed/atom`) using your existing browser session solely to list signed-in Gmail addresses locally; the list is excluded from backups.

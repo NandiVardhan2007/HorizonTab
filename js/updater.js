@@ -39,7 +39,7 @@ async function idb(mode, fn) {
   return new Promise((resolve, reject) => {
     const tx = d.transaction(STORE, mode), req = fn(tx.objectStore(STORE));
     tx.oncomplete = () => { d.close(); resolve(req?.result); };
-    tx.onerror = () => { d.close(); reject(tx.error); };
+    tx.onabort = tx.onerror = () => { d.close(); reject(tx.error); };
   });
 }
 const savedFolder = () => idb('readonly', (s) => s.get(KEY)).catch(() => null);

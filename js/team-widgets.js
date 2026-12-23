@@ -7,8 +7,8 @@
 import * as store from './store.js';
 
 const I = {
-  gitlab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.2"/><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="18.5" r="2.2"/><path d="M6 7.7v8.6M18 16.3V10a3 3 0 0 0-3-3h-4.5"/><path d="M12.5 4.8L10.3 7l2.2 2.2"/></svg>',
-  jira: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M9 4v16M3.5 9.5H9"/><path d="M12 9.5h5M12 13h5M12 16.5h3"/></svg>',
+  gitlab: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#E24329" d="M22.645 13.713 21.37 9.79l-2.53-7.79a.437.437 0 0 0-.832 0l-2.53 7.79H8.522l-2.53-7.79a.437.437 0 0 0-.832 0L2.63 9.79l-1.275 3.923a.875.875 0 0 0 .318.978L12 22.195l10.327-7.504a.875.875 0 0 0 .318-.978Z"/><path fill="#FC6D26" d="M12 22.195 15.478 9.79H8.522L12 22.195Z"/><path fill="#FCA326" d="M12 22.195 8.522 9.79H2.63L12 22.195Z"/><path fill="#FCA326" d="M12 22.195 21.37 9.79h-5.892L12 22.195Z"/></svg>',
+  jira: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2684FF" d="M11.53 2c0 2.4 1.97 4.35 4.35 4.35h1.78v1.7c0 2.4 1.94 4.34 4.34 4.35V2.84A.84.84 0 0 0 21.16 2h-9.63Z"/><path fill="#2684FF" opacity=".82" d="M6.77 6.8a4.362 4.362 0 0 0 4.34 4.34h1.8v1.72a4.362 4.362 0 0 0 4.34 4.34V7.63a.84.84 0 0 0-.83-.83H6.77Z"/><path fill="#0052CC" d="M2 11.6c0 2.4 1.95 4.34 4.35 4.35h1.78v1.72C8.13 20.07 10.07 22 12.47 22v-9.57a.84.84 0 0 0-.84-.83H2Z"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
 };
@@ -326,7 +326,7 @@ export const teamWidgets = {
           setTimeout(() => token.focus(), 50);
           const submit = async () => {
             const h = glHost(host.value);
-            const t = token.value.trim() || auth?.token;
+            const t = token.value.trim() || (h === auth?.host ? auth.token : ''); // a saved token only goes to its own server
             if (!h) { hint.textContent = 'That address doesn’t look right.'; hint.classList.add('err'); return; }
             if (!t) { hint.textContent = 'Paste your access token.'; hint.classList.add('err'); return; }
             go.disabled = true; go.textContent = 'Checking…';
@@ -437,7 +437,7 @@ export const teamWidgets = {
             if (s && !/^https?:\/\//i.test(s)) s = 'https://' + s;
             let origin = null;
             try { origin = new URL(s).origin; } catch { /* below */ }
-            const e = email.value.trim(), t = token.value.trim() || auth?.token;
+            const e = email.value.trim(), t = token.value.trim() || (origin === auth?.site ? auth.token : ''); // a saved token only goes to its own site
             const fail = (m) => { hint.textContent = m; hint.classList.add('err'); };
             if (!origin) return fail('Add your Jira address.');
             if (!e.includes('@')) return fail('Add the email you use for Jira.');

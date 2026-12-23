@@ -58,6 +58,7 @@ export async function checkForUpdate({ force = false, ignoreDismissed = false } 
       await store.set({ [KEY]: { at: Date.now(), latest } });
     } catch (e) {
       note('update check failed', e);
+      await store.set({ [KEY]: { at: Date.now(), latest } }); // still once a day, not on every new tab
       if (force) throw e;
     }
   }

@@ -41,6 +41,7 @@ h1 { margin: 0; font-size: 19px; font-weight: 650; }
   container-type: size;
 }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bgVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; pointer-events: none; }
 .stage:not(.has-img) .stage-time { display: none; }
 .card b { color: #fff; font-weight: 600; }
 #cursorCanvas { pointer-events: none; }
